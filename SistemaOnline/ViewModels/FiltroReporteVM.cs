@@ -29,6 +29,20 @@ namespace SistemaOnline.ViewModels
             return (ini, fin?.AddDays(1));
         }
 
+        // Devuelve la opción permitida que coincide con lo recibido (o null). Así ningún valor
+        // escrito por el usuario en la URL se vuelve a mostrar en la página: se muestra la
+        // constante de la lista (evita XSS reflejado, regla S5131 de SonarQube).
+        public static string? Permitido(string? valor, IEnumerable<string>? opciones) =>
+            valor == null || opciones == null ? null : opciones.FirstOrDefault(o => string.Equals(o, valor, StringComparison.Ordinal));
+
+        // Texto libre de búsqueda: solo letras, números, espacios y . @ - _ (máx. 60).
+        public static string? TextoBusqueda(string? valor)
+        {
+            if (string.IsNullOrWhiteSpace(valor)) return null;
+            var limpio = new string(valor.Trim().Where(c => char.IsLetterOrDigit(c) || c == ' ' || c == '.' || c == '@' || c == '-' || c == '_').Take(60).ToArray());
+            return limpio.Length == 0 ? null : limpio;
+        }
+
         public static readonly List<string> MetodosPago = new() { "Efectivo", "Yape", "Plin", "Tarjeta" };
         public static readonly List<string> EstadosPedido = new() { "Pendiente", "En Cocina", "Preparando", "Listo", "Entregado", "Pagado", "Cancelado" };
     }
