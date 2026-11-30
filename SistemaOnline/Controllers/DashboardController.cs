@@ -260,6 +260,8 @@ namespace SistemaOnline.Controllers
                 query = query.Where(p => p.Pedido_Detalles.Any(pd => pd.Producto.ID_Categoria == categoria.Value));
             }
 
+            var filtrosVentas = await ObtenerFiltrosDeVentasAsync();
+            metodoPago = FiltroReporteVM.Permitido(metodoPago, filtrosVentas.Metodos);
             if (!string.IsNullOrWhiteSpace(metodoPago))
             {
                 query = query.Where(p => p.Pagos.Any(pg => pg.Metodo_Pago == metodoPago));
@@ -275,9 +277,8 @@ namespace SistemaOnline.Controllers
 
             ViewBag.CategoriaSeleccionada = categoria;
             ViewBag.MetodoPagoSeleccionado = metodoPago;
-            var filtros = await ObtenerFiltrosDeVentasAsync();
-            ViewBag.CategoriasDisponibles = filtros.Categorias;
-            ViewBag.MetodosPagoDisponibles = filtros.Metodos;
+            ViewBag.CategoriasDisponibles = filtrosVentas.Categorias;
+            ViewBag.MetodosPagoDisponibles = filtrosVentas.Metodos;
 
             return View(resultado.Items);
         }

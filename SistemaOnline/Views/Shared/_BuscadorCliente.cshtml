@@ -1,0 +1,32 @@
+@model SistemaOnline.ViewModels.BuscadorClienteVM
+@{
+    string idInput = Model.IdBase + "-buscar";
+    string idLista = Model.IdBase + "-resultados";
+    bool haySeleccion = Model.Valor.HasValue && Model.Valor > 0;
+}
+@* Buscador de clientes por nombre o DNI (reemplaza al desplegable con todos los clientes). *@
+<div class="buscador-cliente relative" data-buscador-cliente
+     data-url-buscar="@Url.Action("Buscar", "BuscarCliente")" data-url-agregar="@Url.Action("Agregar", "BuscarCliente")">
+    <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="@idInput">
+        @Model.Etiqueta @if (!Model.Requerido) { <span class="font-normal">(opcional)</span> }
+    </label>
+    <input type="hidden" name="@Model.Nombre" value="@(haySeleccion ? Model.Valor.ToString() : "")" class="bc-valor" />
+    <div class="bc-elegido flex items-center justify-between gap-sm h-11 px-md rounded-lg bg-primary/10 text-on-surface @(haySeleccion ? "" : "hidden")">
+        <span class="flex items-center gap-xs min-w-0"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">person</span><span class="bc-elegido-texto truncate">@Model.Texto</span></span>
+        <button type="button" class="bc-quitar font-label-md text-label-md text-primary underline whitespace-nowrap">Cambiar</button>
+    </div>
+    <div class="bc-busqueda @(haySeleccion ? "hidden" : "")">
+        <div class="relative">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]" aria-hidden="true">search</span>
+            <input id="@idInput" type="text" autocomplete="off" maxlength="60" placeholder="Nombre, apellido o DNI"
+                   class="bc-input w-full h-11 pl-10 pr-md bg-surface-container-low border @(string.IsNullOrEmpty(Model.Error) ? "border-transparent" : "border-error") rounded-lg font-body-md text-body-md text-on-surface"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="@idLista" @(Model.Requerido ? "aria-required=true" : "") />
+        </div>
+        <ul id="@idLista" role="listbox" class="bc-lista hidden absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-surface-container-lowest border border-outline-variant/40 rounded-lg shadow-lg"></ul>
+        <p class="bc-estado text-label-md text-on-surface-variant mt-1" role="status" aria-live="polite">Escribe al menos 2 letras o un DNI de 8 dígitos.</p>
+    </div>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <span class="text-error text-label-md">@Model.Error</span>
+    }
+</div>

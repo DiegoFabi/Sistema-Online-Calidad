@@ -23,6 +23,7 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Lista(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
+            estado = FiltroReporteVM.Permitido(estado, FiltroReporteVM.EstadosPedido);
             var filtro = new FiltroReporteVM
             {
                 Controlador = "Pedido", Accion = nameof(Lista), Desde = desde, Hasta = hasta, Estado = estado,
@@ -103,7 +104,6 @@ namespace SistemaOnline.Controllers
                 ID_Mesa = mesaId ?? 0,
                 EmpleadosDisponibles = empleadosList,
                 MesasDisponibles = await ObtenerMesas(),
-                ClientesDisponibles = await ObtenerClientes(),
                 CategoriasProductos = await ObtenerCategoriasProductos()
             };
             ViewBag.MesasActivas = await ObtenerMesasConPedidoActivo();
@@ -165,7 +165,7 @@ namespace SistemaOnline.Controllers
             {
                 modelo.EmpleadosDisponibles = esMesero ? new List<SelectListItem>() : await ObtenerEmpleadosMeseros();
                 modelo.MesasDisponibles = await ObtenerMesas();
-                modelo.ClientesDisponibles = await ObtenerClientes();
+                modelo.ClienteNombre = await NombreCliente(modelo.ID_Cliente);
                 modelo.CategoriasProductos = await ObtenerCategoriasProductos();
                 ViewBag.MesasActivas = await ObtenerMesasConPedidoActivo();
                 ViewBag.EsMesero = esMesero;
@@ -314,7 +314,7 @@ namespace SistemaOnline.Controllers
                 CantidadesProductos = pedido.Pedido_Detalles?.GroupBy(pd => pd.ID_Producto).ToDictionary(g => g.Key, g => g.Sum(pd => pd.Cantidad)) ?? new Dictionary<int, int>(),
                 EmpleadosDisponibles = await ObtenerEmpleadosParaEdicion(pedido.ID_Empleado),
                 MesasDisponibles = await ObtenerMesas(pedido.ID_Pedido),
-                ClientesDisponibles = await ObtenerClientes(),
+                ClienteNombre = await NombreCliente(pedido.ID_Cliente),
                 CategoriasProductos = await ObtenerCategoriasProductos(pedido.Pedido_Detalles?.Select(pd => pd.ID_Producto))
             };
             ViewBag.EstadosPermitidos = EstadosPermitidos(pedido);
@@ -395,7 +395,7 @@ namespace SistemaOnline.Controllers
             {
                 modelo.EmpleadosDisponibles = await ObtenerEmpleadosParaEdicion(pedido.ID_Empleado);
                 modelo.MesasDisponibles = await ObtenerMesas(modelo.ID_Pedido);
-                modelo.ClientesDisponibles = await ObtenerClientes();
+                modelo.ClienteNombre = await NombreCliente(modelo.ID_Cliente);
                 modelo.CategoriasProductos = await ObtenerCategoriasProductos(productosPrevios);
                 ViewBag.EstadosPermitidos = EstadosPermitidos(pedido);
                 return View(modelo);
@@ -604,18 +604,13 @@ namespace SistemaOnline.Controllers
             }).ToList();
         }
 
-        private async Task<List<SelectListItem>> ObtenerClientes()
+        // Nombre del cliente elegido, para mostrarlo en el buscador al editar o al volver
+        // con errores (el formulario ya no carga la lista completa de clientes).
+        private async Task<string?> NombreCliente(int? idCliente)
         {
-            List<SelectListItem> lista = new List<SelectListItem>
-            {
-                new SelectListItem { Value = "", Text = "-- Ninguno --" }
-            };
-            lista.AddRange(await _context.Clientes.Select(c => new SelectListItem
-            {
-                Value = c.ID_Cliente.ToString(),
-                Text = $"{c.Nombre} {c.Apellidos}"
-            }).ToListAsync());
-            return lista;
+            if (idCliente is not > 0) return null;
+            return await _context.Clientes.Where(c => c.ID_Cliente == idCliente)
+                .Select(c => ((c.Nombre ?? "") + " " + (c.Apellidos ?? "")).Trim()).FirstOrDefaultAsync();
         }
 
         private async Task<List<CategoriaProductosVM>> ObtenerCategoriasProductos(IEnumerable<int>? incluirSiempre = null)

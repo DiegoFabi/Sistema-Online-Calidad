@@ -61,13 +61,8 @@ else
                 <input class="@Cls("Notas")" type="text" asp-for="Notas" />
                 <span asp-validation-for="Notas" class="text-error text-label-md"></span>
             </div>
-            <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Cliente">Cliente</label>
-                <select class="@Cls("ID_Cliente")" asp-for="ID_Cliente" asp-items="Model.ClientesDisponibles">
-                    <option value="" disabled selected hidden>-- Seleccione --</option>
-                </select>
-                <span asp-validation-for="ID_Cliente" class="text-error text-label-md"></span>
-            </div>
+            <partial name="_BuscadorCliente" model='new SistemaOnline.ViewModels.BuscadorClienteVM { IdBase = "reservaCliente", Valor = Model.ID_Cliente, Texto = Model.ClienteNombre, Requerido = true,
+                Error = ViewData.ModelState.TryGetValue("ID_Cliente", out var errCliente) && errCliente.Errors.Count > 0 ? errCliente.Errors[0].ErrorMessage : null }' />
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Mesa">Mesa</label>
                 <select class="@Cls("ID_Mesa")" asp-for="ID_Mesa" asp-items="Model.MesasDisponibles">

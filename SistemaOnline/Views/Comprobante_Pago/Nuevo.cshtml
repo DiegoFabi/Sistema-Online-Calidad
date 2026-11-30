@@ -22,7 +22,7 @@
             <!-- Pedido -->
             <div>
                 <label for="ID_Pedido" class="font-label-md text-label-md text-on-surface-variant block mb-1">Pedido</label>
-                <select class="@Cls("ID_Pedido")" asp-for="ID_Pedido" asp-items="Model.PedidosDisponibles" id="ID_Pedido">
+                <select class="@Cls("ID_Pedido")" asp-for="ID_Pedido" data-buscable="Buscar..." asp-items="Model.PedidosDisponibles" id="ID_Pedido">
                     <option value="" disabled selected hidden>-- Seleccione --</option>
                 </select>
                 <span asp-validation-for="ID_Pedido" class="text-error text-label-md"></span>
@@ -153,6 +153,7 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/selector-buscable.js" asp-append-version="true"></script>
     <script>
         var resumenPedidos = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(resumenPedidos));
 

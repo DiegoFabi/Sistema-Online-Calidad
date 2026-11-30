@@ -6,9 +6,15 @@
     string controlador = ViewData["Controlador"] as string ?? "";
     string accion = ViewData["AccionLista"] as string ?? "Lista";
 
+    // Solo se conservan los filtros conocidos y con caracteres seguros: copiar cualquier
+    // parámetro de la URL a la página permitía reflejar texto arbitrario (XSS reflejado, S5131).
+    var filtrosPermitidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "fecha", "desde", "hasta", "metodo", "estado", "tipo", "buscar", "orden", "categoria", "metodoPago", "entidad" };
     var extraParams = Context.Request.Query
-        .Where(q => !string.Equals(q.Key, "page", StringComparison.OrdinalIgnoreCase) && !string.Equals(q.Key, "pageSize", StringComparison.OrdinalIgnoreCase))
-        .ToDictionary(q => q.Key, q => q.Value.ToString());
+        .Where(q => filtrosPermitidos.Contains(q.Key))
+        .Select(q => new { q.Key, Valor = SistemaOnline.ViewModels.FiltroReporteVM.TextoBusqueda(q.Value.ToString()) })
+        .Where(q => q.Valor != null)
+        .ToDictionary(q => q.Key, q => q.Valor!);
 
 }
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md mt-lg">

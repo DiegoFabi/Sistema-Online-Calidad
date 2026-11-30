@@ -17,14 +17,14 @@
             <div asp-validation-summary="ModelOnly" class="text-error text-body-md"></div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Proveedor">Proveedor</label>
-                <select class="@Cls("ID_Proveedor")" asp-for="ID_Proveedor" asp-items="Model.ProveedoresDisponibles">
+                <select class="@Cls("ID_Proveedor")" asp-for="ID_Proveedor" data-buscable="Buscar..." asp-items="Model.ProveedoresDisponibles">
                     <option value="">-- Selecciona un proveedor --</option>
                 </select>
                 <span asp-validation-for="ID_Proveedor" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Ingrediente">Ingrediente</label>
-                <select class="@Cls("ID_Ingrediente")" asp-for="ID_Ingrediente" asp-items="Model.IngredientesDisponibles">
+                <select class="@Cls("ID_Ingrediente")" asp-for="ID_Ingrediente" data-buscable="Buscar..." asp-items="Model.IngredientesDisponibles">
                     <option value="">-- Selecciona un ingrediente --</option>
                 </select>
                 <span asp-validation-for="ID_Ingrediente" class="text-error text-label-md"></span>
@@ -40,3 +40,7 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/selector-buscable.js" asp-append-version="true"></script>
+}

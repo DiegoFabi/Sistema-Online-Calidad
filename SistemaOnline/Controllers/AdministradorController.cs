@@ -99,7 +99,6 @@ namespace SistemaOnline.Controllers
             ViewBag.PageSize = resultado.PageSize;
             ViewBag.TotalPages = resultado.TotalPages;
             ViewBag.TotalCount = resultado.TotalCount;
-            ViewBag.ClientesDisponibles = await ObtenerClientes();
             ViewBag.MesasDisponibles = await ObtenerMesas();
             return View(resultado.Items);
         }
@@ -183,15 +182,6 @@ namespace SistemaOnline.Controllers
             }
         }
 
-        private async Task<List<SelectListItem>> ObtenerClientes()
-        {
-            return await _dbcontext.Clientes.Select(c => new SelectListItem
-            {
-                Value = c.ID_Cliente.ToString(),
-                Text = c.Nombre + " " + c.Apellidos
-            }).ToListAsync();
-        }
-
         private async Task<List<SelectListItem>> ObtenerMesas()
         {
             return await _dbcontext.Mesas.Select(m => new SelectListItem
@@ -220,8 +210,10 @@ namespace SistemaOnline.Controllers
         [Authorize(Roles = "Administrador")]
         public IActionResult Auditoria(string? entidad)
         {
+            var entidades = AuditoriaStore.ObtenerEntidades();
+            entidad = FiltroReporteVM.Permitido(entidad, entidades);
             ViewBag.EntidadSeleccionada = entidad;
-            ViewBag.EntidadesDisponibles = AuditoriaStore.ObtenerEntidades();
+            ViewBag.EntidadesDisponibles = entidades;
             return View(AuditoriaStore.Obtener(entidad));
         }
 

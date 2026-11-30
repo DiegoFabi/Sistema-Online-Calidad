@@ -38,7 +38,7 @@ namespace SistemaOnline.Controllers
                 ? await queryEntregados.OrderBy(p => p.ID_Pedido).Take(5).ToListAsync()
                 : await queryEntregados.OrderByDescending(p => p.ID_Pedido).Take(5).ToListAsync();
 
-            ViewBag.Orden = orden;
+            ViewBag.Orden = orden == "asc" ? "asc" : "desc";
 
             vm.PagosRecientes = await _dbcontext.Pagos
                 .Include(pg => pg.Pedido).ThenInclude(p => p.Mesa_Restaurante)
@@ -63,10 +63,12 @@ namespace SistemaOnline.Controllers
         [Authorize(Roles = "Cajero")]
         public async Task<IActionResult> Facturacion(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
+            var estadosFacturacion = new List<string> { "Entregado", "Pagado" };
+            estado = FiltroReporteVM.Permitido(estado, estadosFacturacion);
             var filtro = new FiltroReporteVM
             {
                 Controlador = "Cajero", Accion = nameof(Facturacion), Desde = desde, Hasta = hasta, Estado = estado,
-                Estados = new List<string> { "Entregado", "Pagado" }, EtiquetaTotal = "Total del periodo"
+                Estados = estadosFacturacion, EtiquetaTotal = "Total del periodo"
             };
             var (ini, fin) = filtro.Rango();
             var filtrados = _dbcontext.Pedidos.Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado");
@@ -97,6 +99,7 @@ namespace SistemaOnline.Controllers
             var dia = (fecha ?? DateTime.Today).Date;
             var siguienteDia = dia.AddDays(1);
 
+            metodo = FiltroReporteVM.Permitido(metodo, FiltroReporteVM.MetodosPago);
             var delDia = _dbcontext.Pagos.Where(pg => pg.Fecha_Hora_Pago >= dia && pg.Fecha_Hora_Pago < siguienteDia);
             if (!string.IsNullOrEmpty(metodo)) delDia = delDia.Where(pg => pg.Metodo_Pago == metodo);
             ViewBag.Metodo = metodo;
@@ -119,6 +122,7 @@ namespace SistemaOnline.Controllers
         [Authorize(Roles = "Cajero")]
         public async Task<IActionResult> Clientes(string? buscar, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
+            buscar = FiltroReporteVM.TextoBusqueda(buscar);
             var query = _dbcontext.Clientes.AsQueryable();
             if (!string.IsNullOrWhiteSpace(buscar))
             {

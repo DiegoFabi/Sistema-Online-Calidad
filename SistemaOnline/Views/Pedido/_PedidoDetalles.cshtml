@@ -1,12 +1,8 @@
 @inherits SistemaOnline.Views.Shared.FormularioPage<SistemaOnline.ViewModels.PedidoVM>
 @* Bloque compartido por Pedido/Nuevo y Pedido/Editar: el HTML generado es el mismo que tenían ambas vistas. *@
 @* La lista de errores de productos solo se mostraba en Pedido/Nuevo. *@
-                <div>
-                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Cliente">Cliente (opcional)</label>
-                    <select class="@Cls("ID_Cliente")" asp-for="ID_Cliente" asp-items="Model.ClientesDisponibles" id="ID_Cliente">
-                    </select>
-                    <span asp-validation-for="ID_Cliente" class="text-error text-label-md"></span>
-                </div>
+                <partial name="_BuscadorCliente" model='new SistemaOnline.ViewModels.BuscadorClienteVM { IdBase = "pedidoCliente", Valor = Model.ID_Cliente, Texto = Model.ClienteNombre, Requerido = false,
+                    Error = ViewData.ModelState.TryGetValue("ID_Cliente", out var errCliente) && errCliente.Errors.Count > 0 ? errCliente.Errors[0].ErrorMessage : null }' />
                 <div>
                     <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Observaciones">Observaciones</label>
                     <input class="@Cls("Observaciones")" type="text" maxlength="255" asp-for="Observaciones" id="Observaciones" />

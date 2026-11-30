@@ -52,16 +52,16 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Nuevo()
         {
-            if (!await _context.Clientes.AnyAsync() || !await _context.Mesas.AnyAsync())
+            // El cliente se puede buscar o registrar desde el mismo formulario; solo hacen falta mesas.
+            if (!await _context.Mesas.AnyAsync())
             {
-                ViewData["Msg"] = "Debes registrar al menos un Cliente y una Mesa antes de crear una Reservación.";
+                ViewData["Msg"] = "Debes registrar al menos una Mesa antes de crear una Reservación.";
                 return View("~/Views/Negocio/Advertencia.cshtml");
             }
 
             ReservacionVM modelo = new ReservacionVM
             {
                 Fecha_Hora = DateTime.Now,
-                ClientesDisponibles = await ObtenerClientes(),
                 MesasDisponibles = await ObtenerMesas()
             };
             return View(modelo);
@@ -85,7 +85,7 @@ namespace SistemaOnline.Controllers
 
             if (!ModelState.IsValid)
             {
-                modelo.ClientesDisponibles = await ObtenerClientes();
+                modelo.ClienteNombre = await NombreCliente(modelo.ID_Cliente);
                 modelo.MesasDisponibles = await ObtenerMesas();
                 return View(modelo);
             }
@@ -128,7 +128,7 @@ namespace SistemaOnline.Controllers
                 Notas = reservacion.Notas,
                 ID_Cliente = reservacion.ID_Cliente,
                 ID_Mesa = reservacion.ID_Mesa,
-                ClientesDisponibles = await ObtenerClientes(),
+                ClienteNombre = await NombreCliente(reservacion.ID_Cliente),
                 MesasDisponibles = await ObtenerMesas()
             };
             return View(modelo);
@@ -152,7 +152,7 @@ namespace SistemaOnline.Controllers
 
             if (!ModelState.IsValid)
             {
-                modelo.ClientesDisponibles = await ObtenerClientes();
+                modelo.ClienteNombre = await NombreCliente(modelo.ID_Cliente);
                 modelo.MesasDisponibles = await ObtenerMesas();
                 return View(modelo);
             }
@@ -231,14 +231,13 @@ namespace SistemaOnline.Controllers
             }
         }
 
-        private async Task<List<SelectListItem>> ObtenerClientes()
+        // Nombre del cliente elegido, para mostrarlo en el buscador al editar o al volver
+        // con errores (el formulario ya no carga la lista completa de clientes).
+        private async Task<string?> NombreCliente(int? idCliente)
         {
-            var lista = await _context.Clientes.Select(c => new SelectListItem
-            {
-                Value = c.ID_Cliente.ToString(),
-                Text = c.Nombre + " " + c.Apellidos
-            }).ToListAsync();
-            return lista;
+            if (idCliente is not > 0) return null;
+            return await _context.Clientes.Where(c => c.ID_Cliente == idCliente)
+                .Select(c => ((c.Nombre ?? "") + " " + (c.Apellidos ?? "")).Trim()).FirstOrDefaultAsync();
         }
 
         private async Task<List<SelectListItem>> ObtenerMesas()

@@ -21,10 +21,13 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Lista(DateTime? desde, DateTime? hasta, string? metodo, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
+            var estadosPago = new List<string> { "Pagado", "Pendiente", "Anulado" };
+            metodo = FiltroReporteVM.Permitido(metodo, FiltroReporteVM.MetodosPago);
+            estado = FiltroReporteVM.Permitido(estado, estadosPago);
             var filtro = new FiltroReporteVM
             {
                 Controlador = "Pago", Accion = nameof(Lista), Desde = desde, Hasta = hasta, Metodo = metodo, Estado = estado,
-                Metodos = FiltroReporteVM.MetodosPago, Estados = new List<string> { "Pagado", "Pendiente", "Anulado" }, EtiquetaTotal = "Total cobrado"
+                Metodos = FiltroReporteVM.MetodosPago, Estados = estadosPago, EtiquetaTotal = "Total cobrado"
             };
             var (ini, fin) = filtro.Rango();
             IQueryable<Pago> filtrados = _context.Pagos;

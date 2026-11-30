@@ -50,7 +50,7 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Pedido">Pedido</label>
-                <select class="@Cls("ID_Pedido")" asp-for="ID_Pedido" asp-items="Model.PedidosDisponibles">
+                <select class="@Cls("ID_Pedido")" asp-for="ID_Pedido" data-buscable="Buscar..." asp-items="Model.PedidosDisponibles">
                     <option value="" disabled selected hidden>-- Seleccione --</option>
                 </select>
                 <span asp-validation-for="ID_Pedido" class="text-error text-label-md"></span>
@@ -66,3 +66,7 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/selector-buscable.js" asp-append-version="true"></script>
+}

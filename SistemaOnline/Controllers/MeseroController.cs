@@ -145,10 +145,12 @@ namespace SistemaOnline.Controllers
 
         public async Task<IActionResult> Historial(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
+            var estadosHistorial = new List<string> { "Entregado", "Pagado", "Cancelado" };
+            estado = FiltroReporteVM.Permitido(estado, estadosHistorial);
             var filtro = new FiltroReporteVM
             {
                 Controlador = "Mesero", Accion = nameof(Historial), Desde = desde, Hasta = hasta, Estado = estado,
-                Estados = new List<string> { "Entregado", "Pagado", "Cancelado" }
+                Estados = estadosHistorial
             };
             var (ini, fin) = filtro.Rango();
             var filtrados = _dbcontext.Pedidos.Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado" || p.Estado_Pedido == "Cancelado");

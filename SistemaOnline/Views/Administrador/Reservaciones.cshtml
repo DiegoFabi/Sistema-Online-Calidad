@@ -114,15 +114,8 @@
                     <input id="Notas-@r.ID_Reservacion" class="w-full h-11 px-md bg-surface-container-low border border-transparent rounded-lg font-body-md text-body-md text-on-surface"
                            type="text" name="Notas" value="@r.Notas" />
                 </div>
-                <div>
-                    <label for="ID_Cliente-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Cliente</label>
-                    <select id="ID_Cliente-@r.ID_Reservacion" class="w-full h-11 px-md bg-surface-container-low border border-transparent rounded-lg font-body-md text-body-md text-on-surface" name="ID_Cliente" required>
-                        @foreach (var item in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.ClientesDisponibles)
-                        {
-                            <option value="@item.Value" selected="@(item.Value == r.ID_Cliente.ToString())">@item.Text</option>
-                        }
-                    </select>
-                </div>
+                <partial name="_BuscadorCliente" model='new SistemaOnline.ViewModels.BuscadorClienteVM { IdBase = "cliente-" + r.ID_Reservacion, Valor = r.ID_Cliente,
+                    Texto = r.Cliente != null ? (r.Cliente.Nombre + " " + r.Cliente.Apellidos).Trim() : null, Requerido = true }' />
                 <div>
                     <label for="ID_Mesa-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Mesa</label>
                     <select id="ID_Mesa-@r.ID_Reservacion" class="w-full h-11 px-md bg-surface-container-low border border-transparent rounded-lg font-body-md text-body-md text-on-surface" name="ID_Mesa" required>
@@ -146,6 +139,7 @@
 }
 
 @section Scripts {
+    <script src="~/js/buscador-cliente.js" asp-append-version="true"></script>
     <script>
         function openEditReservaModal(id) {
             var modal = document.getElementById('editReservaModal-' + id);
