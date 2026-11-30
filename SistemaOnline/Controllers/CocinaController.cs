@@ -45,8 +45,12 @@ namespace SistemaOnline.Controllers
                 .FirstOrDefaultAsync(p => p.ID_Pedido == id);
             if (pedido != null)
             {
-                var estadosValidos = new[] { "En Cocina", "Preparando", "Listo" };
-                if (estadosValidos.Contains(nuevoEstado))
+                // Orden del flujo de cocina: solo se avanza (nunca se retrocede) y solo sobre
+                // pedidos que siguen en cocina; uno entregado, pagado o cancelado no se toca.
+                var flujo = new[] { "Pendiente", "En Cocina", "Preparando", "Listo" };
+                int actual = Array.IndexOf(flujo, pedido.Estado_Pedido);
+                int destino = Array.IndexOf(flujo, nuevoEstado);
+                if (actual >= 0 && destino > actual)
                 {
                     pedido.Estado_Pedido = nuevoEstado;
                     await _dbcontext.SaveChangesAsync();

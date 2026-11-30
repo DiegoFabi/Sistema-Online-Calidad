@@ -1,0 +1,66 @@
+@model SistemaOnline.ViewModels.FiltroReporteVM
+@{
+    const string campo = "h-10 px-sm bg-surface-container-low border-none rounded-lg font-body-md text-body-md text-on-surface";
+    const string etiqueta = "text-label-md text-on-surface-variant block mb-1";
+}
+@* Filtros del reporte: se envían por GET para que la paginación y el enlace los conserven. *@
+<form method="get" action="@Url.Action(Model.Accion, Model.Controlador)" class="flex flex-wrap items-end gap-sm mb-md bg-surface-container-lowest rounded-xl border border-outline-variant/20 p-md" aria-label="Filtros del reporte">
+    <div>
+        <label class="@etiqueta" for="filtroDesde">Desde</label>
+        <input id="filtroDesde" type="date" name="desde" value="@Model.Desde?.ToString("yyyy-MM-dd")" class="@campo" />
+    </div>
+    <div>
+        <label class="@etiqueta" for="filtroHasta">Hasta</label>
+        <input id="filtroHasta" type="date" name="hasta" value="@Model.Hasta?.ToString("yyyy-MM-dd")" class="@campo" />
+    </div>
+    @if (Model.Metodos != null)
+    {
+        <div>
+            <label class="@etiqueta" for="filtroMetodo">Método de pago</label>
+            <select id="filtroMetodo" name="metodo" class="@campo min-w-[140px]">
+                <option value="">Todos</option>
+                @foreach (var m in Model.Metodos)
+                {
+                    <option value="@m" selected="@(m == Model.Metodo ? "selected" : null)">@m</option>
+                }
+            </select>
+        </div>
+    }
+    @if (Model.Tipos != null)
+    {
+        <div>
+            <label class="@etiqueta" for="filtroTipo">Comprobante</label>
+            <select id="filtroTipo" name="tipo" class="@campo min-w-[140px]">
+                <option value="">Todos</option>
+                @foreach (var t in Model.Tipos)
+                {
+                    <option value="@t" selected="@(t == Model.Tipo ? "selected" : null)">@t</option>
+                }
+            </select>
+        </div>
+    }
+    @if (Model.Estados != null)
+    {
+        <div>
+            <label class="@etiqueta" for="filtroEstado">Estado</label>
+            <select id="filtroEstado" name="estado" class="@campo min-w-[140px]">
+                <option value="">Todos</option>
+                @foreach (var e in Model.Estados)
+                {
+                    <option value="@e" selected="@(e == Model.Estado ? "selected" : null)">@e</option>
+                }
+            </select>
+        </div>
+    }
+    <button type="submit" class="inline-flex items-center gap-xs h-10 px-md rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-on-primary-fixed-variant transition-all">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">filter_alt</span> Filtrar
+    </button>
+    @if (Model.HayFiltros)
+    {
+        <a href="@Url.Action(Model.Accion, Model.Controlador)" class="inline-flex items-center gap-xs h-10 px-md rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md hover:bg-surface-container-highest transition-all">Limpiar</a>
+    }
+    @if (Model.Total.HasValue)
+    {
+        <p class="ml-auto text-body-md text-on-surface" role="status"><span class="text-on-surface-variant">@(Model.EtiquetaTotal ?? "Total"):</span> <strong class="font-mono-data">@Model.Total.Value.ToString("C2")</strong></p>
+    }
+</form>

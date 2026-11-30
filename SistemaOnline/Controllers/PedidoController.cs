@@ -21,10 +21,23 @@ namespace SistemaOnline.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Lista(int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Lista(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
-            var query = _context.Pedidos
-                .OrderBy(p => p.ID_Pedido)
+            var filtro = new FiltroReporteVM
+            {
+                Controlador = "Pedido", Accion = nameof(Lista), Desde = desde, Hasta = hasta, Estado = estado,
+                Estados = FiltroReporteVM.EstadosPedido, EtiquetaTotal = "Total de pedidos"
+            };
+            var (ini, fin) = filtro.Rango();
+            IQueryable<Pedido> filtrados = _context.Pedidos;
+            if (ini.HasValue) filtrados = filtrados.Where(p => p.Fecha >= ini);
+            if (fin.HasValue) filtrados = filtrados.Where(p => p.Fecha < fin);
+            if (!string.IsNullOrEmpty(estado)) filtrados = filtrados.Where(p => p.Estado_Pedido == estado);
+            filtro.Total = await filtrados.Where(p => p.Estado_Pedido != "Cancelado").SumAsync(p => (decimal?)p.Total) ?? 0;
+            ViewBag.Filtro = filtro;
+
+            var query = filtrados
+                .OrderByDescending(p => p.ID_Pedido)
                 .Select(p => new PedidoVM
                 {
                     ID_Pedido = p.ID_Pedido,
@@ -69,12 +82,8 @@ namespace SistemaOnline.Controllers
 
             if (esMesero)
             {
-                // Pre-select the authenticated mesero's Empleado record
-                var emailUsuario = User.Identity?.Name;
-                var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == emailUsuario || u.Nombre_Usuario == emailUsuario);
-                var empleado = usuario != null
-                    ? await _context.Empleados.FirstOrDefaultAsync(e => e.ID_Usuario == usuario.ID_Usuario)
-                    : null;
+                // Empleado vinculado a la cuenta del mesero (por ID de usuario, no por nombre)
+                var empleado = await _context.EmpleadoActualAsync(User);
                 preselEmpleado = empleado?.ID_Empleado ?? 0;
                 empleadosList = empleado != null
                     ? new List<SelectListItem> { new SelectListItem { Value = empleado.ID_Empleado.ToString(), Text = $"{empleado.Nombre} {empleado.Apellidos}", Selected = true } }
@@ -109,21 +118,24 @@ namespace SistemaOnline.Controllers
 
             if (esMesero)
             {
-                // Enforce mesero's own employee — reject any tampered ID
-                var emailUsuario = User.Identity?.Name;
-                var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == emailUsuario || u.Nombre_Usuario == emailUsuario);
-                var empleado = usuario != null ? await _context.Empleados.FirstOrDefaultAsync(e => e.ID_Usuario == usuario.ID_Usuario) : null;
+                // El pedido siempre queda a nombre del mesero que inició sesión: se ignora
+                // cualquier ID de empleado que llegue del formulario.
+                var empleado = await _context.EmpleadoActualAsync(User);
                 if (empleado == null)
-                    ModelState.AddModelError(nameof(modelo.ID_Empleado), "No se encontró tu registro de empleado.");
+                    ModelState.AddModelError(nameof(modelo.ID_Empleado), "Tu cuenta no está vinculada a un registro de empleado. Pide al administrador que la asocie.");
                 else
+                {
                     modelo.ID_Empleado = empleado.ID_Empleado;
-                modelo.Estado_Pedido = "Pendiente";
+                    ModelState.Remove(nameof(modelo.ID_Empleado));
+                }
             }
-            else
+            else if (!await _context.Empleados.AnyAsync(e => e.ID_Empleado == modelo.ID_Empleado && e.Cargo == "Mesero" && e.Estado == "Activo"))
             {
-                if (!await _context.Empleados.AnyAsync(e => e.ID_Empleado == modelo.ID_Empleado))
-                    ModelState.AddModelError(nameof(modelo.ID_Empleado), "Selecciona un empleado válido.");
+                ModelState.AddModelError(nameof(modelo.ID_Empleado), "Selecciona un mesero activo.");
             }
+            // Un pedido nuevo siempre empieza en Pendiente; su avance lo hacen Cocina y Caja.
+            modelo.Estado_Pedido = "Pendiente";
+            ModelState.Remove(nameof(modelo.Estado_Pedido));
 
             if (!await _context.Mesas.AnyAsync(m => m.ID_Mesa == modelo.ID_Mesa))
                 ModelState.AddModelError(nameof(modelo.ID_Mesa), "Selecciona una mesa válida.");
@@ -135,6 +147,8 @@ namespace SistemaOnline.Controllers
 
             if (modelo.ProductosSeleccionados == null || !modelo.ProductosSeleccionados.Any())
                 ModelState.AddModelError(nameof(modelo.ProductosSeleccionados), "Debes seleccionar al menos un producto.");
+            else
+                await ValidarProductosDisponibles(modelo.ProductosSeleccionados);
 
             Dictionary<int, decimal> ingredientesNecesarios = new();
             if (modelo.ProductosSeleccionados != null && modelo.ProductosSeleccionados.Any())
@@ -241,12 +255,50 @@ namespace SistemaOnline.Controllers
             return RedirectToAction(nameof(Lista));
         }
 
+        // Estados a los que se puede llevar un pedido desde el formulario de edición.
+        // "Pagado" no se ofrece: un pedido solo queda pagado al cobrarlo en Caja
+        // (Comprobante_Pago), que además registra el pago y emite el comprobante.
+        private static readonly string[] EstadosEditables = { "Pendiente", "En Cocina", "Preparando", "Listo", "Entregado", "Cancelado" };
+        private static readonly string[] EstadosCerrados = { "Pagado", "Cancelado" };
+
+        private List<string> EstadosPermitidos(Pedido pedido)
+        {
+            // El mesero solo puede mantener su pedido en Pendiente o cancelarlo; el avance
+            // en cocina y la entrega se registran desde los paneles de Cocina y Mesero.
+            if (User.IsInRole("Mesero")) return new List<string> { "Pendiente", "Cancelado" };
+            return EstadosEditables.ToList();
+        }
+
+        // Comprueba si el usuario actual puede editar/eliminar el pedido. Devuelve el
+        // mensaje de error, o null si está permitido.
+        private async Task<string?> RestriccionEdicion(Pedido pedido)
+        {
+            if (EstadosCerrados.Contains(pedido.Estado_Pedido))
+                return $"El pedido #{pedido.ID_Pedido} está {pedido.Estado_Pedido.ToLower()} y ya no se puede modificar.";
+            if (User.IsInRole("Mesero"))
+            {
+                var empleado = await _context.EmpleadoActualAsync(User);
+                if (empleado == null || pedido.ID_Empleado != empleado.ID_Empleado)
+                    return "Solo puedes modificar los pedidos que registraste tú.";
+                if (pedido.Estado_Pedido != "Pendiente")
+                    return "El pedido ya pasó a cocina; para cambiarlo, coordina con el chef o el administrador.";
+            }
+            return null;
+        }
+
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
-            Pedido pedido = await _context.Pedidos
+            Pedido? pedido = await _context.Pedidos
                 .Include(p => p.Pedido_Detalles)
-                .FirstAsync(p => p.ID_Pedido == id);
+                .FirstOrDefaultAsync(p => p.ID_Pedido == id);
+            if (pedido == null) return NotFound();
+            string? restriccion = await RestriccionEdicion(pedido);
+            if (restriccion != null)
+            {
+                TempData["Error"] = restriccion;
+                return User.IsInRole("Mesero") ? RedirectToAction("Pedidos", "Mesero") : RedirectToAction(nameof(Lista));
+            }
             PedidoVM modelo = new PedidoVM
             {
                 ID_Pedido = pedido.ID_Pedido,
@@ -259,20 +311,45 @@ namespace SistemaOnline.Controllers
                 ID_Mesa = pedido.ID_Mesa,
                 ID_Cliente = pedido.ID_Cliente,
                 ProductosSeleccionados = pedido.Pedido_Detalles?.Select(pd => pd.ID_Producto).ToList() ?? new List<int>(),
-                CantidadesProductos = pedido.Pedido_Detalles?.ToDictionary(pd => pd.ID_Producto, pd => pd.Cantidad) ?? new Dictionary<int, int>(),
-                EmpleadosDisponibles = await ObtenerEmpleados(),
+                CantidadesProductos = pedido.Pedido_Detalles?.GroupBy(pd => pd.ID_Producto).ToDictionary(g => g.Key, g => g.Sum(pd => pd.Cantidad)) ?? new Dictionary<int, int>(),
+                EmpleadosDisponibles = await ObtenerEmpleadosParaEdicion(pedido.ID_Empleado),
                 MesasDisponibles = await ObtenerMesas(pedido.ID_Pedido),
                 ClientesDisponibles = await ObtenerClientes(),
-                CategoriasProductos = await ObtenerCategoriasProductos()
+                CategoriasProductos = await ObtenerCategoriasProductos(pedido.Pedido_Detalles?.Select(pd => pd.ID_Producto))
             };
+            ViewBag.EstadosPermitidos = EstadosPermitidos(pedido);
             return View(modelo);
         }
 
         [HttpPost]
         public async Task<IActionResult> Editar(PedidoVM modelo)
         {
-            if (!await _context.Empleados.AnyAsync(e => e.ID_Empleado == modelo.ID_Empleado))
-                ModelState.AddModelError(nameof(modelo.ID_Empleado), "Selecciona un empleado válido.");
+            Pedido? pedido = await _context.Pedidos
+                .Include(p => p.Pedido_Detalles)
+                .FirstOrDefaultAsync(p => p.ID_Pedido == modelo.ID_Pedido);
+            if (pedido == null) return NotFound();
+            string? restriccion = await RestriccionEdicion(pedido);
+            if (restriccion != null)
+            {
+                TempData["Error"] = restriccion;
+                return User.IsInRole("Mesero") ? RedirectToAction("Pedidos", "Mesero") : RedirectToAction(nameof(Lista));
+            }
+
+            if (User.IsInRole("Mesero"))
+            {
+                // El mesero no puede reasignar el pedido a otro empleado.
+                modelo.ID_Empleado = pedido.ID_Empleado;
+                ModelState.Remove(nameof(modelo.ID_Empleado));
+            }
+            else if (modelo.ID_Empleado != pedido.ID_Empleado &&
+                     !await _context.Empleados.AnyAsync(e => e.ID_Empleado == modelo.ID_Empleado && e.Cargo == "Mesero" && e.Estado == "Activo"))
+            {
+                ModelState.AddModelError(nameof(modelo.ID_Empleado), "Selecciona un mesero activo.");
+            }
+
+            if (!EstadosPermitidos(pedido).Contains(modelo.Estado_Pedido))
+                ModelState.AddModelError(nameof(modelo.Estado_Pedido), "Selecciona un estado válido. Un pedido solo pasa a Pagado al cobrarlo en Caja.");
+
             if (!await _context.Mesas.AnyAsync(m => m.ID_Mesa == modelo.ID_Mesa))
                 ModelState.AddModelError(nameof(modelo.ID_Mesa), "Selecciona una mesa válida.");
             else if (await _context.Pedidos.AnyAsync(p => p.ID_Mesa == modelo.ID_Mesa && p.ID_Pedido != modelo.ID_Pedido && EstadosMesaOcupada.Contains(p.Estado_Pedido)))
@@ -281,59 +358,69 @@ namespace SistemaOnline.Controllers
             if (modelo.ID_Cliente.HasValue && !await _context.Clientes.AnyAsync(c => c.ID_Cliente == modelo.ID_Cliente))
                 ModelState.AddModelError(nameof(modelo.ID_Cliente), "Selecciona un cliente válido.");
 
+            var productosPrevios = pedido.Pedido_Detalles?.Select(pd => pd.ID_Producto).ToList() ?? new List<int>();
+            bool cancelando = modelo.Estado_Pedido == "Cancelado";
+            if (!cancelando)
+            {
+                if (modelo.ProductosSeleccionados == null || !modelo.ProductosSeleccionados.Any())
+                    ModelState.AddModelError(nameof(modelo.ProductosSeleccionados), "El pedido debe tener al menos un producto.");
+                else
+                    await ValidarProductosDisponibles(modelo.ProductosSeleccionados, productosPrevios);
+            }
+
+            // Ajuste de inventario: el stock ya se descontó al crear el pedido, así que solo
+            // se valida y descuenta la diferencia entre la receta anterior y la nueva. Si se
+            // cancela un pedido que aún no se empezó a preparar, se devuelve todo lo consumido.
+            var cantidadesPrevias = pedido.Pedido_Detalles?.GroupBy(pd => pd.ID_Producto)
+                .ToDictionary(g => g.Key, g => g.Sum(pd => pd.Cantidad)) ?? new Dictionary<int, int>();
+            var (consumoPrevio, _) = await CalcularIngredientesNecesarios(productosPrevios, cantidadesPrevias);
+            Dictionary<int, decimal> consumoNuevo = new();
+            if (cancelando)
+            {
+                if (pedido.Estado_Pedido != "Pendiente") consumoNuevo = consumoPrevio; // ya se usaron
+            }
+            else if (modelo.ProductosSeleccionados != null && modelo.ProductosSeleccionados.Any())
+            {
+                var (necesario, productosPorIngrediente) = await CalcularIngredientesNecesarios(modelo.ProductosSeleccionados, modelo.CantidadesProductos);
+                consumoNuevo = necesario;
+                var adicional = necesario
+                    .Select(kv => new { kv.Key, Extra = kv.Value - (consumoPrevio.TryGetValue(kv.Key, out var prev) ? prev : 0) })
+                    .Where(x => x.Extra > 0)
+                    .ToDictionary(x => x.Key, x => x.Extra);
+                foreach (var error in await ValidarStockSuficiente(adicional, productosPorIngrediente))
+                    ModelState.AddModelError(nameof(modelo.ProductosSeleccionados), error.Replace("registrar el pedido", "actualizar el pedido"));
+            }
+
             if (!ModelState.IsValid)
             {
-                modelo.EmpleadosDisponibles = await ObtenerEmpleados();
+                modelo.EmpleadosDisponibles = await ObtenerEmpleadosParaEdicion(pedido.ID_Empleado);
                 modelo.MesasDisponibles = await ObtenerMesas(modelo.ID_Pedido);
                 modelo.ClientesDisponibles = await ObtenerClientes();
-                modelo.CategoriasProductos = await ObtenerCategoriasProductos();
+                modelo.CategoriasProductos = await ObtenerCategoriasProductos(productosPrevios);
+                ViewBag.EstadosPermitidos = EstadosPermitidos(pedido);
                 return View(modelo);
             }
 
-            // Recalcular totales desde productos seleccionados para evitar manipulación client-side
-            decimal subTotalEditado = 0;
-            if (modelo.ProductosSeleccionados != null && modelo.ProductosSeleccionados.Any())
-            {
-                var precios = await _context.Productos
-                    .Where(p => modelo.ProductosSeleccionados.Contains(p.ID_Producto))
-                    .ToDictionaryAsync(p => p.ID_Producto, p => p.Precio);
-                foreach (var idProd in modelo.ProductosSeleccionados)
-                {
-                    int qty = modelo.CantidadesProductos != null && modelo.CantidadesProductos.TryGetValue(idProd, out int q) && q > 0 ? q : 1;
-                    if (precios.TryGetValue(idProd, out decimal precio)) subTotalEditado += precio * qty;
-                }
-            }
-            decimal igvEditado = Math.Round(subTotalEditado * 0.18m, 2);
-
-            Pedido pedido = await _context.Pedidos
-                .Include(p => p.Pedido_Detalles)
-                .FirstAsync(p => p.ID_Pedido == modelo.ID_Pedido);
             int mesaAnterior = pedido.ID_Mesa;
-            pedido.Fecha = modelo.Fecha!.Value;
             pedido.Estado_Pedido = modelo.Estado_Pedido;
             pedido.Observaciones = modelo.Observaciones;
-            pedido.SubTotal = subTotalEditado;
-            pedido.Total = subTotalEditado + igvEditado;
             pedido.ID_Empleado = modelo.ID_Empleado;
             pedido.ID_Mesa = modelo.ID_Mesa;
             pedido.ID_Cliente = modelo.ID_Cliente;
-            _context.Pedidos.Update(pedido);
 
-            // Reemplaza los detalles del pedido con los productos seleccionados en el modal
-            if (pedido.Pedido_Detalles != null && pedido.Pedido_Detalles.Any())
+            if (!cancelando)
             {
-                _context.Pedidos_Detalles.RemoveRange(pedido.Pedido_Detalles);
-            }
-
-            if (modelo.ProductosSeleccionados != null && modelo.ProductosSeleccionados.Any())
-            {
+                // Recalcular totales desde los precios de la BD (no se confía en el cliente)
                 var productos = await _context.Productos
-                    .Where(p => modelo.ProductosSeleccionados.Contains(p.ID_Producto))
+                    .Where(p => modelo.ProductosSeleccionados!.Contains(p.ID_Producto))
                     .ToListAsync();
-
+                decimal subTotal = 0;
+                if (pedido.Pedido_Detalles != null && pedido.Pedido_Detalles.Any())
+                    _context.Pedidos_Detalles.RemoveRange(pedido.Pedido_Detalles);
                 foreach (var producto in productos)
                 {
                     int cantidad = modelo.CantidadesProductos != null && modelo.CantidadesProductos.TryGetValue(producto.ID_Producto, out int qty) && qty > 0 ? qty : 1;
+                    subTotal += producto.Precio * cantidad;
                     await _context.Pedidos_Detalles.AddAsync(new Pedido_Detalle
                     {
                         ID_Pedido = pedido.ID_Pedido,
@@ -342,21 +429,36 @@ namespace SistemaOnline.Controllers
                         PrecioUnitario = producto.Precio
                     });
                 }
+                pedido.SubTotal = subTotal;
+                pedido.Total = subTotal + Math.Round(subTotal * 0.18m, 2);
             }
 
+            await AjustarInventario(consumoPrevio, consumoNuevo);
             await _context.SaveChangesAsync();
 
-            // Al editar el pedido (cambio de estado y/o de mesa) la mesa no se actualiza
-            // automaticamente: se sincroniza aqui para que una mesa cuyo pedido ya quedo
-            // completado (Pagado/Cancelado/Servido) vuelva a quedar Libre, y para que la
-            // mesa anterior tambien se libere si el pedido se reasigno a otra mesa.
+            // Sincroniza el estado de la(s) mesa(s): un pedido entregado o cancelado deja la
+            // mesa libre, y si se reasignó a otra mesa también se libera la anterior.
             await SincronizarEstadoMesa(mesaAnterior);
             if (modelo.ID_Mesa != mesaAnterior)
             {
                 await SincronizarEstadoMesa(modelo.ID_Mesa);
             }
 
-            return RedirectToAction(nameof(Lista));
+            return User.IsInRole("Mesero") ? RedirectToAction("Pedidos", "Mesero") : RedirectToAction(nameof(Lista));
+        }
+
+        // Devuelve al inventario lo que ya no se consume y descuenta lo adicional.
+        private async Task AjustarInventario(Dictionary<int, decimal> consumoPrevio, Dictionary<int, decimal> consumoNuevo)
+        {
+            var ingredientes = consumoPrevio.Keys.Union(consumoNuevo.Keys).ToList();
+            if (!ingredientes.Any()) return;
+            var inventarios = await _context.Inventarios.Where(i => ingredientes.Contains(i.ID_Ingrediente)).ToListAsync();
+            foreach (var inv in inventarios)
+            {
+                decimal antes = consumoPrevio.TryGetValue(inv.ID_Ingrediente, out var a) ? a : 0;
+                decimal ahora = consumoNuevo.TryGetValue(inv.ID_Ingrediente, out var b) ? b : 0;
+                inv.Cantidad_Stock += antes - ahora;
+            }
         }
 
         // Pone la mesa en "Ocupada" si todavia tiene algun pedido activo, o la libera
@@ -368,8 +470,9 @@ namespace SistemaOnline.Controllers
                 .AnyAsync(p => p.ID_Mesa == idMesa && EstadosMesaOcupada.Contains(p.Estado_Pedido));
             var mesa = await _context.Mesas.FindAsync(idMesa);
             if (mesa == null) return;
-
-            string nuevoEstado = tieneActivos ? "Ocupada" : "Libre";
+            // Una mesa sin pedidos activos pero con una reserva vigente sigue Reservada.
+            string nuevoEstado = tieneActivos ? "Ocupada"
+                : mesa.Estado == "Reservada" ? "Reservada" : "Libre";
             if (mesa.Estado != nuevoEstado)
             {
                 mesa.Estado = nuevoEstado;
@@ -388,10 +491,29 @@ namespace SistemaOnline.Controllers
                 return RedirectToAction(nameof(Lista));
             }
 
-            Pedido pedido = await _context.Pedidos
+            Pedido? pedido = await _context.Pedidos
                 .Include(p => p.Pedido_Detalles)
                 .Include(p => p.Mesa_Restaurante)
-                .FirstAsync(p => p.ID_Pedido == id);
+                .FirstOrDefaultAsync(p => p.ID_Pedido == id);
+            if (pedido == null) return NotFound();
+            if (User.IsInRole("Mesero"))
+            {
+                string? restriccion = await RestriccionEdicion(pedido);
+                if (restriccion != null)
+                {
+                    TempData["Error"] = restriccion;
+                    return RedirectToAction("Pedidos", "Mesero");
+                }
+            }
+
+            // Un pedido que aún no se empezó a preparar devuelve al inventario los
+            // ingredientes que se descontaron al registrarlo.
+            if (pedido.Estado_Pedido == "Pendiente" && pedido.Pedido_Detalles != null && pedido.Pedido_Detalles.Any())
+            {
+                var cantidades = pedido.Pedido_Detalles.GroupBy(pd => pd.ID_Producto).ToDictionary(g => g.Key, g => g.Sum(pd => pd.Cantidad));
+                var (consumo, _) = await CalcularIngredientesNecesarios(cantidades.Keys.ToList(), cantidades);
+                await AjustarInventario(consumo, new Dictionary<int, decimal>());
+            }
 
             // Se eliminan primero los detalles del pedido: sin esto, el DELETE del
             // pedido falla por la restricción de clave foránea de Pedido_Detalle
@@ -401,7 +523,7 @@ namespace SistemaOnline.Controllers
                 _context.Pedidos_Detalles.RemoveRange(pedido.Pedido_Detalles);
             }
 
-            if (pedido.Mesa_Restaurante != null)
+            if (pedido.Mesa_Restaurante != null && pedido.Mesa_Restaurante.Estado == "Ocupada")
             {
                 bool otroPedidoActivoEnMesa = await _context.Pedidos
                     .AnyAsync(p => p.ID_Mesa == pedido.ID_Mesa && p.ID_Pedido != pedido.ID_Pedido && EstadosMesaOcupada.Contains(p.Estado_Pedido));
@@ -413,7 +535,7 @@ namespace SistemaOnline.Controllers
 
             _context.Pedidos.Remove(pedido);
             await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Lista));
+            return User.IsInRole("Mesero") ? RedirectToAction("Pedidos", "Mesero") : RedirectToAction(nameof(Lista));
         }
 
         private async Task<List<int>> ObtenerMesasConPedidoActivo()
@@ -430,20 +552,23 @@ namespace SistemaOnline.Controllers
                 .ToListAsync();
         }
 
-        private async Task<List<SelectListItem>> ObtenerEmpleados()
+        // Meseros activos, más el empleado que ya tiene asignado el pedido (aunque hoy esté
+        // inactivo), para que la edición no lo reasigne sin querer.
+        private async Task<List<SelectListItem>> ObtenerEmpleadosParaEdicion(int idEmpleadoActual)
         {
-            var lista = await _context.Empleados.Select(e => new SelectListItem
-            {
-                Value = e.ID_Empleado.ToString(),
-                Text = $"{e.Nombre} {e.Apellidos}"
-            }).ToListAsync();
-            return lista;
+            return await _context.Empleados
+                .Where(e => (e.Cargo == "Mesero" && e.Estado == "Activo") || e.ID_Empleado == idEmpleadoActual)
+                .Select(e => new SelectListItem
+                {
+                    Value = e.ID_Empleado.ToString(),
+                    Text = $"{e.Nombre} {e.Apellidos}"
+                }).ToListAsync();
         }
 
         private async Task<List<SelectListItem>> ObtenerEmpleadosMeseros()
         {
             var lista = await _context.Empleados
-                .Where(e => e.Cargo == "Mesero")
+                .Where(e => e.Cargo == "Mesero" && e.Estado == "Activo")
                 .Select(e => new SelectListItem
                 {
                     Value = e.ID_Empleado.ToString(),
@@ -493,7 +618,7 @@ namespace SistemaOnline.Controllers
             return lista;
         }
 
-        private async Task<List<CategoriaProductosVM>> ObtenerCategoriasProductos()
+        private async Task<List<CategoriaProductosVM>> ObtenerCategoriasProductos(IEnumerable<int>? incluirSiempre = null)
         {
             var categorias = await _context.Productos_Categorias
                 .Include(c => c.Productos)
@@ -504,6 +629,7 @@ namespace SistemaOnline.Controllers
                 ID_Categoria = c.ID_Categoria,
                 Nombre_Categoria = c.Nombre_Categoria,
                 Productos = (c.Productos ?? new List<Producto>())
+                    .Where(p => p.Disponibilidad || (incluirSiempre != null && incluirSiempre.Contains(p.ID_Producto)))
                     .Select(p => new ProductoOpcionVM
                     {
                         ID_Producto = p.ID_Producto,
@@ -511,6 +637,20 @@ namespace SistemaOnline.Controllers
                         Precio = p.Precio
                     }).ToList()
             }).ToList();
+        }
+
+        // Rechaza productos inexistentes o marcados como no disponibles (p. ej. agotados),
+        // ya que el formulario podría enviarlos aunque no aparezcan en la carta.
+        private async Task ValidarProductosDisponibles(List<int> productos, IEnumerable<int>? yaEnElPedido = null)
+        {
+            var ids = productos.Distinct().ToList();
+            var existentes = await _context.Productos.Where(p => ids.Contains(p.ID_Producto))
+                .Select(p => new { p.ID_Producto, p.Nombre_Plato, p.Disponibilidad }).ToListAsync();
+            if (existentes.Count != ids.Count)
+                ModelState.AddModelError(nameof(PedidoVM.ProductosSeleccionados), "Uno o más productos seleccionados no existen.");
+            var previos = new HashSet<int>(yaEnElPedido ?? Enumerable.Empty<int>());
+            foreach (var p in existentes.Where(p => !p.Disponibilidad && !previos.Contains(p.ID_Producto)))
+                ModelState.AddModelError(nameof(PedidoVM.ProductosSeleccionados), $"El producto '{p.Nombre_Plato}' no está disponible en este momento.");
         }
 
         // Suma, por ingrediente, cuanto se necesita para preparar los productos seleccionados

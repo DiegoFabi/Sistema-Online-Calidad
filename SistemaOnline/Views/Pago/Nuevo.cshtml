@@ -30,7 +30,9 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Metodo_Pago">Método de Pago</label>
-                <input class="@Cls("Metodo_Pago")" type="text" required asp-for="Metodo_Pago" />
+                <select class="@Cls("Metodo_Pago")" required asp-for="Metodo_Pago" asp-items="SistemaOnline.ViewModels.Comprobante_PagoVM.MetodosPago">
+                    <option value="" disabled selected hidden>-- Seleccione --</option>
+                </select>
                 <span asp-validation-for="Metodo_Pago" class="text-error text-label-md"></span>
             </div>
             <div>
@@ -41,9 +43,8 @@
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Estado">Estado del Pago</label>
                 <select class="@Cls("Estado")" required asp-for="Estado">
-                    <option value="Pendiente" selected>Pendiente</option>
-                    <option value="Pagado" disabled>Pagado</option>
-                    <option value="Rechazado" disabled>Rechazado</option>
+                    <option value="Pagado" selected>Pagado</option>
+                    <option value="Pendiente">Pendiente</option>
                 </select>
                 <span asp-validation-for="Estado" class="text-error text-label-md"></span>
             </div>

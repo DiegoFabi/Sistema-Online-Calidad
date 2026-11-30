@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SistemaOnline.Data;
@@ -5,6 +6,7 @@ using SistemaOnline.Services;
 
 namespace SistemaOnline.Controllers
 {
+    [Authorize]
     public class NotificacionController : Controller
     {
         private readonly APPDBContext _context;

@@ -27,8 +27,10 @@ namespace SistemaOnline.Services
                 modelState.AddModelError(string.Empty, "Esa mesa ya no está disponible para reservar.");
             }
 
-            int idUsuario = int.Parse(usuario.FindFirstValue("idUser")!);
-            var cliente = await db.Clientes.FirstOrDefaultAsync(c => c.ID_Usuario == idUsuario);
+            if (mesa != null)
+                await ReglasReservacion.ValidarAsync(db, modelState, modelo.Fecha_Hora, modelo.Numero_Personas, mesa.ID_Mesa, "Pendiente");
+            int? idUsuario = usuario.IdUsuario();
+            var cliente = idUsuario == null ? null : await db.Clientes.FirstOrDefaultAsync(c => c.ID_Usuario == idUsuario);
             if (cliente == null)
             {
                 modelState.AddModelError(string.Empty, "Tu cuenta no tiene un perfil de cliente asociado; contacta al administrador.");
@@ -44,7 +46,7 @@ namespace SistemaOnline.Services
             {
                 Fecha_Hora = modelo.Fecha_Hora!.Value,
                 Numero_Personas = modelo.Numero_Personas,
-                Ocasion_Especial = modelo.Ocasion_Especial,
+                Ocasion_Especial = ReglasReservacion.Ocasion(modelo.Ocasion_Especial),
                 Estado_Reservacion = "Pendiente",
                 Notas = string.IsNullOrWhiteSpace(modelo.Notas) ? notaPorDefecto : modelo.Notas,
                 ID_Cliente = cliente!.ID_Cliente,

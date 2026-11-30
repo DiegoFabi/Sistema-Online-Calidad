@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using SistemaOnline.Data;
 using SistemaOnline.Models;
 using SistemaOnline.ViewModels;
@@ -8,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SistemaOnline.Controllers
 {
+    [Authorize(Roles = "Administrador")]
     public class EmpleadoController : Controller
     {
         private readonly APPDBContext _context;
@@ -77,9 +79,34 @@ namespace SistemaOnline.Controllers
             return View(modelo);
         }
 
+
+        // Reglas del empleado: DNI único, cargo existente y una cuenta de acceso coherente
+        // (que exista, que tenga el mismo rol que el cargo y que no esté usada por otra persona).
+        private async Task ValidarEmpleado(EmpleadoVM modelo)
+        {
+            if (await _context.Empleados.AnyAsync(e => e.DNI == modelo.DNI && e.ID_Empleado != modelo.ID_Empleado))
+                ModelState.AddModelError(nameof(modelo.DNI), "Ya existe un empleado registrado con ese DNI.");
+            if (!await _context.Roles.AnyAsync(r => r.Nombre_Rol == modelo.Cargo && r.Nombre_Rol != "Cliente"))
+                ModelState.AddModelError(nameof(modelo.Cargo), "Selecciona un cargo válido.");
+            if (modelo.ID_Turno.HasValue && !await _context.Turnos.AnyAsync(t => t.ID_Turno == modelo.ID_Turno))
+                ModelState.AddModelError(nameof(modelo.ID_Turno), "Selecciona un turno válido.");
+            if (modelo.ID_Usuario.HasValue)
+            {
+                var usuario = await _context.Usuarios.Include(u => u.Rol).FirstOrDefaultAsync(u => u.ID_Usuario == modelo.ID_Usuario);
+                if (usuario == null)
+                    ModelState.AddModelError(nameof(modelo.ID_Usuario), "Selecciona un usuario válido.");
+                else if (usuario.Rol?.Nombre_Rol != modelo.Cargo)
+                    ModelState.AddModelError(nameof(modelo.ID_Usuario), $"El usuario '{usuario.Nombre_Usuario}' tiene el rol {usuario.Rol?.Nombre_Rol}, que no coincide con el cargo {modelo.Cargo}.");
+                else if (await _context.Empleados.AnyAsync(e => e.ID_Usuario == modelo.ID_Usuario && e.ID_Empleado != modelo.ID_Empleado)
+                         || await _context.Clientes.AnyAsync(c => c.ID_Usuario == modelo.ID_Usuario))
+                    ModelState.AddModelError(nameof(modelo.ID_Usuario), "Ese usuario ya está vinculado a otra persona.");
+            }
+        }
+
         [HttpPost]
         public async Task<IActionResult> Nuevo(EmpleadoVM modelo)
         {
+            await ValidarEmpleado(modelo);
             if (modelo.Contrato_Fecha_Fin <= modelo.Contrato_Fecha_Inicio)
                 ModelState.AddModelError(nameof(modelo.Contrato_Fecha_Fin), "La fecha de fin del contrato debe ser posterior a la fecha de inicio.");
 
@@ -199,6 +226,7 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Editar(EmpleadoVM modelo)
         {
+            await ValidarEmpleado(modelo);
             if (!ModelState.IsValid)
             {
                 modelo.UsuariosDisponibles = await ObtenerUsuarios();
@@ -313,13 +341,16 @@ namespace SistemaOnline.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> UsuariosPorCargo(string cargo)
+        public async Task<IActionResult> UsuariosPorCargo(string cargo, int idEmpleado = 0)
         {
             if (string.IsNullOrWhiteSpace(cargo))
                 return Json(new List<object>());
 
+            // Solo cuentas libres: las que ya usa otro empleado o un cliente no se ofrecen.
             var usuarios = await _context.Usuarios
-                .Where(u => u.Rol.Nombre_Rol == cargo)
+                .Where(u => u.Rol.Nombre_Rol == cargo
+                    && !_context.Empleados.Any(e => e.ID_Usuario == u.ID_Usuario && e.ID_Empleado != idEmpleado)
+                    && !_context.Clientes.Any(c => c.ID_Usuario == u.ID_Usuario))
                 .Select(u => new { value = u.ID_Usuario.ToString(), text = u.Nombre_Usuario })
                 .ToListAsync();
 

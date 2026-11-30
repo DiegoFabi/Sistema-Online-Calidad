@@ -17,18 +17,19 @@
             <div asp-validation-summary="ModelOnly" class="text-error text-body-md"></div>
             <input type="hidden" asp-for="ID_Comprobante" />
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Tipo_Comprobante">Tipo de Comprobante</label>
-                <input class="@Cls("Tipo_Comprobante")" type="text" required asp-for="Tipo_Comprobante" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="tipoComprobanteVista">Tipo de Comprobante</label>
+                <input type="hidden" asp-for="Tipo_Comprobante" />
+                <input id="tipoComprobanteVista" class="@Cls("Tipo_Comprobante") bg-surface-container-high cursor-not-allowed" type="text" readonly value="@(Model.Tipo_Comprobante ?? "Venta rápida (sin comprobante)")" />
                 <span asp-validation-for="Tipo_Comprobante" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Numero_Comprobante">Número de Comprobante</label>
-                <input class="@Cls("Numero_Comprobante")" type="text" required asp-for="Numero_Comprobante" />
+                <input class="@Cls("Numero_Comprobante") bg-surface-container-high cursor-not-allowed" type="text" readonly asp-for="Numero_Comprobante" />
                 <span asp-validation-for="Numero_Comprobante" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Serie">Serie</label>
-                <input class="@Cls("Serie")" type="text" required asp-for="Serie" />
+                <input class="@Cls("Serie") bg-surface-container-high cursor-not-allowed" type="text" readonly asp-for="Serie" />
                 <span asp-validation-for="Serie" class="text-error text-label-md"></span>
             </div>
             <div>
@@ -38,7 +39,7 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Sub_Total">Sub Total</label>
-                <input class="@Cls("Sub_Total")" type="number" step="0.01" required asp-for="Sub_Total" />
+                <input class="@Cls("Sub_Total") bg-surface-container-high cursor-not-allowed" type="number" step="0.01" readonly asp-for="Sub_Total" />
                 <span asp-validation-for="Sub_Total" class="text-error text-label-md"></span>
             </div>
             <div>
@@ -48,7 +49,7 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="IGV">IGV</label>
-                <input class="@Cls("IGV")" type="number" step="0.01" required asp-for="IGV" />
+                <input class="@Cls("IGV") bg-surface-container-high cursor-not-allowed" type="number" step="0.01" readonly asp-for="IGV" />
                 <span asp-validation-for="IGV" class="text-error text-label-md"></span>
             </div>
             <div>
@@ -61,27 +62,28 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Metodo_Pago">Método de Pago</label>
-                <input class="@Cls("Metodo_Pago")" type="text" required asp-for="Metodo_Pago" />
+                <select class="@Cls("Metodo_Pago")" required asp-for="Metodo_Pago" asp-items="SistemaOnline.ViewModels.Comprobante_PagoVM.MetodosPago"></select>
                 <span asp-validation-for="Metodo_Pago" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Razon_Social">Razón Social</label>
-                <input class="@Cls("Razon_Social")" type="text" required asp-for="Razon_Social" />
+                <input class="@Cls("Razon_Social")" type="text" asp-for="Razon_Social" />
                 <span asp-validation-for="Razon_Social" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="RUC">RUC</label>
-                <input class="@Cls("RUC")" type="text" required asp-for="RUC" />
+                <input class="@Cls("RUC")" type="text" asp-for="RUC" />
                 <span asp-validation-for="RUC" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Direccion_Fiscal">Dirección Fiscal</label>
-                <input class="@Cls("Direccion_Fiscal")" type="text" required asp-for="Direccion_Fiscal" />
+                <input class="@Cls("Direccion_Fiscal")" type="text" asp-for="Direccion_Fiscal" />
                 <span asp-validation-for="Direccion_Fiscal" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="ID_Pedido">Pedido</label>
-                <select class="@Cls("ID_Pedido")" asp-for="ID_Pedido" asp-items="Model.PedidosDisponibles">
+                <input type="hidden" name="ID_Pedido" value="@Model.ID_Pedido" />
+                <select class="@Cls("ID_Pedido") cursor-not-allowed" asp-for="ID_Pedido" asp-items="Model.PedidosDisponibles" disabled>
                     <option value="" disabled selected hidden>-- Seleccione --</option>
                 </select>
                 <span asp-validation-for="ID_Pedido" class="text-error text-label-md"></span>

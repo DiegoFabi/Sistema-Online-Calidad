@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using SistemaOnline.Data;
 using SistemaOnline.Models;
 using SistemaOnline.ViewModels;
@@ -10,6 +11,7 @@ namespace SistemaOnline.Controllers
 {
     // Asociacion Proveedor <-> Ingrediente (M:M). Reutiliza la tabla Proveedores_Ingredientes
     // ya existente en el esquema; no agrega ningun Model ni columna nueva.
+    [Authorize(Roles = "Administrador")]
     public class Proveedor_IngredienteController : Controller
     {
         private readonly APPDBContext _context;

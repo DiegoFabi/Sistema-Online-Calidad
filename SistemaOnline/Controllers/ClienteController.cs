@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using SistemaOnline.Data;
 using SistemaOnline.Models;
 using SistemaOnline.ViewModels;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SistemaOnline.Controllers
 {
+    [Authorize(Roles = "Administrador,Cajero")]
     public class ClienteController : Controller
     {
         private readonly APPDBContext _context;
@@ -37,6 +39,24 @@ namespace SistemaOnline.Controllers
             ViewBag.TotalCount = resultado.TotalCount;
             return View(resultado.Items);
         }
+
+        // DNI, RUC y correo son opcionales, pero si se ingresan no pueden repetirse:
+        // identifican al cliente al emitir boletas/facturas y al vincular su cuenta.
+        private async Task ValidarDuplicados(ClienteVM modelo)
+        {
+            if (!string.IsNullOrWhiteSpace(modelo.DNI) && await _context.Clientes.AnyAsync(c => c.DNI == modelo.DNI && c.ID_Cliente != modelo.ID_Cliente))
+                ModelState.AddModelError(nameof(modelo.DNI), "Ya existe un cliente registrado con ese DNI.");
+            if (!string.IsNullOrWhiteSpace(modelo.RUC) && await _context.Clientes.AnyAsync(c => c.RUC == modelo.RUC && c.ID_Cliente != modelo.ID_Cliente))
+                ModelState.AddModelError(nameof(modelo.RUC), "Ya existe un cliente registrado con ese RUC.");
+            if (!string.IsNullOrWhiteSpace(modelo.Email) && await _context.Clientes.AnyAsync(c => c.Email == modelo.Email && c.ID_Cliente != modelo.ID_Cliente))
+                ModelState.AddModelError(nameof(modelo.Email), "Ya existe un cliente registrado con ese correo.");
+            if (modelo.Fecha_Nacimiento.HasValue && modelo.Fecha_Nacimiento.Value.Date > DateTime.Today)
+                ModelState.AddModelError(nameof(modelo.Fecha_Nacimiento), "La fecha de nacimiento no puede ser futura.");
+        }
+
+        // Los campos opcionales que llegan vacíos se guardan como NULL, no como texto vacío.
+        private static string? Limpio(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
         [HttpGet]
         public IActionResult Nuevo()
         {
@@ -45,6 +65,7 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Nuevo(ClienteVM modelo)
         {
+            await ValidarDuplicados(modelo);
             if (!ModelState.IsValid)
             {
                 return View(modelo);
@@ -54,11 +75,11 @@ namespace SistemaOnline.Controllers
             {
                 Nombre = modelo.Nombre,
                 Apellidos = modelo.Apellidos,
-                Telefono = modelo.Telefono,
-                Email = modelo.Email,
+                Telefono = Limpio(modelo.Telefono),
+                Email = Limpio(modelo.Email),
                 Fecha_Nacimiento = modelo.Fecha_Nacimiento,
-                Direccion = modelo.Direccion,
-                DNI = modelo.DNI,
+                Direccion = Limpio(modelo.Direccion),
+                DNI = Limpio(modelo.DNI),
                 RUC = modelo.RUC
             };
             await _context.Clientes.AddAsync(cliente);
@@ -68,7 +89,8 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
-            Cliente cliente = await _context.Clientes.FirstAsync(c => c.ID_Cliente == id);
+            Cliente? cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.ID_Cliente == id);
+            if (cliente == null) return NotFound();
             ClienteVM modelo = new ClienteVM
             {
                 ID_Cliente = cliente.ID_Cliente,
@@ -86,20 +108,22 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Editar(ClienteVM modelo)
         {
+            await ValidarDuplicados(modelo);
             if (!ModelState.IsValid)
             {
                 return View(modelo);
             }
 
-            Cliente cliente = await _context.Clientes.FirstAsync(c => c.ID_Cliente == modelo.ID_Cliente);
+            Cliente? cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.ID_Cliente == modelo.ID_Cliente);
+            if (cliente == null) return NotFound();
             cliente.Nombre = modelo.Nombre;
             cliente.Apellidos = modelo.Apellidos;
-            cliente.Telefono = modelo.Telefono;
-            cliente.Email = modelo.Email;
+            cliente.Telefono = Limpio(modelo.Telefono);
+            cliente.Email = Limpio(modelo.Email);
             cliente.Fecha_Nacimiento = modelo.Fecha_Nacimiento;
-            cliente.Direccion = modelo.Direccion;
-            cliente.DNI = modelo.DNI;
-            cliente.RUC = modelo.RUC;
+            cliente.Direccion = Limpio(modelo.Direccion);
+            cliente.DNI = Limpio(modelo.DNI);
+            cliente.RUC = Limpio(modelo.RUC);
             _context.Clientes.Update(cliente);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Lista));
@@ -112,7 +136,14 @@ namespace SistemaOnline.Controllers
                 TempData["Error"] = "No se puede eliminar un cliente que tiene reservaciones asociadas.";
                 return RedirectToAction(nameof(Lista));
             }
-            Cliente cliente = await _context.Clientes.FirstAsync(c => c.ID_Cliente == id);
+            // El pedido conserva al cliente (FK Pedidos.ID_Cliente): borrarlo fallaría en la BD.
+            if (await _context.Pedidos.AnyAsync(p => p.ID_Cliente == id))
+            {
+                TempData["Error"] = "No se puede eliminar un cliente que tiene pedidos asociados.";
+                return RedirectToAction(nameof(Lista));
+            }
+            Cliente? cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.ID_Cliente == id);
+            if (cliente == null) return NotFound();
             _context.Clientes.Remove(cliente);
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Lista));

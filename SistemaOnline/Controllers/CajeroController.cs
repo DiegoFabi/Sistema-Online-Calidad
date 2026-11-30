@@ -61,12 +61,24 @@ namespace SistemaOnline.Controllers
         }
 
         [Authorize(Roles = "Cajero")]
-        public async Task<IActionResult> Facturacion(int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Facturacion(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
-            var query = _dbcontext.Pedidos
+            var filtro = new FiltroReporteVM
+            {
+                Controlador = "Cajero", Accion = nameof(Facturacion), Desde = desde, Hasta = hasta, Estado = estado,
+                Estados = new List<string> { "Entregado", "Pagado" }, EtiquetaTotal = "Total del periodo"
+            };
+            var (ini, fin) = filtro.Rango();
+            var filtrados = _dbcontext.Pedidos.Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado");
+            if (ini.HasValue) filtrados = filtrados.Where(p => p.Fecha >= ini);
+            if (fin.HasValue) filtrados = filtrados.Where(p => p.Fecha < fin);
+            if (!string.IsNullOrEmpty(estado)) filtrados = filtrados.Where(p => p.Estado_Pedido == estado);
+            filtro.Total = await filtrados.SumAsync(p => (decimal?)p.Total) ?? 0;
+            ViewBag.Filtro = filtro;
+
+            var query = filtrados
                 .Include(p => p.Mesa_Restaurante)
                 .Include(p => p.Comprobantes_Pago)
-                .Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado")
                 .OrderByDescending(p => p.ID_Pedido);
 
             var resultado = await query.ToPagedListAsync(page, pageSize);
@@ -80,14 +92,19 @@ namespace SistemaOnline.Controllers
         // Única página del panel de Cajero habilitada también para el Administrador
         // (ver _Sidebar.cshtml): se reutiliza esta misma acción/vista, sin duplicar nada.
         [Authorize(Roles = "Cajero,Administrador")]
-        public async Task<IActionResult> Pagos(DateTime? fecha, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Pagos(DateTime? fecha, string? metodo, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
             var dia = (fecha ?? DateTime.Today).Date;
             var siguienteDia = dia.AddDays(1);
 
-            var query = _dbcontext.Pagos
+            var delDia = _dbcontext.Pagos.Where(pg => pg.Fecha_Hora_Pago >= dia && pg.Fecha_Hora_Pago < siguienteDia);
+            if (!string.IsNullOrEmpty(metodo)) delDia = delDia.Where(pg => pg.Metodo_Pago == metodo);
+            ViewBag.Metodo = metodo;
+            ViewBag.Metodos = FiltroReporteVM.MetodosPago;
+            ViewBag.TotalDia = await delDia.Where(pg => pg.Estado == "Pagado").SumAsync(pg => (decimal?)pg.Monto) ?? 0;
+
+            var query = delDia
                 .Include(pg => pg.Pedido).ThenInclude(p => p.Mesa_Restaurante)
-                .Where(pg => pg.Fecha_Hora_Pago >= dia && pg.Fecha_Hora_Pago < siguienteDia)
                 .OrderByDescending(pg => pg.Fecha_Hora_Pago);
 
             var resultado = await query.ToPagedListAsync(page, pageSize);

@@ -30,8 +30,8 @@
                 <span asp-validation-for="Numero_Personas" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Ocasion_Especial">Ocasión Especial</label>
-                <input class="@Cls("Ocasion_Especial")" type="text" required asp-for="Ocasion_Especial" placeholder="Cumpleaños, Aniversario, Ninguna..." />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Ocasion_Especial">Ocasión Especial <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Ocasion_Especial")" type="text" asp-for="Ocasion_Especial" placeholder="Cumpleaños, Aniversario, Ninguna..." />
                 <span asp-validation-for="Ocasion_Especial" class="text-error text-label-md"></span>
             </div>
             <div>

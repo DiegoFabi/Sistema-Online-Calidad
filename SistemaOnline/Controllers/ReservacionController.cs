@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using SistemaOnline.Data;
 using SistemaOnline.Models;
 using SistemaOnline.ViewModels;
@@ -8,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SistemaOnline.Controllers
 {
+    [Authorize(Roles = "Administrador")]
     public class ReservacionController : Controller
     {
         private readonly APPDBContext _context;
@@ -68,6 +70,10 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Nuevo(ReservacionVM modelo)
         {
+            // Una reservación nueva siempre empieza Pendiente (la vista solo ofrece ese estado).
+            modelo.Estado_Reservacion = "Pendiente";
+            ModelState.Remove(nameof(modelo.Estado_Reservacion));
+
             if (modelo.Fecha_Hora <= DateTime.Now)
                 ModelState.AddModelError(nameof(modelo.Fecha_Hora), "La reservación debe ser para una fecha y hora futura.");
 
@@ -75,6 +81,7 @@ namespace SistemaOnline.Controllers
                 ModelState.AddModelError(nameof(modelo.ID_Cliente), "Selecciona un cliente válido.");
             if (!await _context.Mesas.AnyAsync(m => m.ID_Mesa == modelo.ID_Mesa))
                 ModelState.AddModelError(nameof(modelo.ID_Mesa), "Selecciona una mesa válida.");
+            await ReglasReservacion.ValidarAsync(_context, ModelState, modelo.Fecha_Hora, modelo.Numero_Personas, modelo.ID_Mesa, modelo.Estado_Reservacion);
 
             if (!ModelState.IsValid)
             {
@@ -87,9 +94,9 @@ namespace SistemaOnline.Controllers
             {
                 Fecha_Hora = modelo.Fecha_Hora!.Value,
                 Numero_Personas = modelo.Numero_Personas,
-                Ocasion_Especial = modelo.Ocasion_Especial,
+                Ocasion_Especial = ReglasReservacion.Ocasion(modelo.Ocasion_Especial),
                 Estado_Reservacion = modelo.Estado_Reservacion,
-                Notas = modelo.Notas,
+                Notas = ReglasReservacion.Notas(modelo.Notas),
                 ID_Cliente = modelo.ID_Cliente,
                 ID_Mesa = modelo.ID_Mesa
             };
@@ -109,7 +116,8 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
-            Reservacion reservacion = await _context.Reservaciones.FirstAsync(r => r.ID_Reservacion == id);
+            Reservacion? reservacion = await _context.Reservaciones.FirstOrDefaultAsync(r => r.ID_Reservacion == id);
+            if (reservacion == null) return NotFound();
             ReservacionVM modelo = new ReservacionVM
             {
                 ID_Reservacion = reservacion.ID_Reservacion,
@@ -129,13 +137,18 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Editar(ReservacionVM modelo)
         {
-            if (modelo.Fecha_Hora <= DateTime.Now)
+            Reservacion? existente = await _context.Reservaciones.AsNoTracking().FirstOrDefaultAsync(r => r.ID_Reservacion == modelo.ID_Reservacion);
+            if (existente == null) return NotFound();
+            // Una reserva pasada se puede cerrar (Completada/Cancelada) sin cambiar su fecha;
+            // solo se exige fecha futura si sigue activa y se le cambió la fecha.
+            if (EstadosReservaActiva.Contains(modelo.Estado_Reservacion) && modelo.Fecha_Hora != existente.Fecha_Hora && modelo.Fecha_Hora <= DateTime.Now)
                 ModelState.AddModelError(nameof(modelo.Fecha_Hora), "La reservación debe ser para una fecha y hora futura.");
 
             if (!await _context.Clientes.AnyAsync(c => c.ID_Cliente == modelo.ID_Cliente))
                 ModelState.AddModelError(nameof(modelo.ID_Cliente), "Selecciona un cliente válido.");
             if (!await _context.Mesas.AnyAsync(m => m.ID_Mesa == modelo.ID_Mesa))
                 ModelState.AddModelError(nameof(modelo.ID_Mesa), "Selecciona una mesa válida.");
+            await ReglasReservacion.ValidarAsync(_context, ModelState, modelo.Fecha_Hora, modelo.Numero_Personas, modelo.ID_Mesa, modelo.Estado_Reservacion, modelo.ID_Reservacion);
 
             if (!ModelState.IsValid)
             {
@@ -148,9 +161,9 @@ namespace SistemaOnline.Controllers
             int mesaAnterior = reservacion.ID_Mesa;
             reservacion.Fecha_Hora = modelo.Fecha_Hora!.Value;
             reservacion.Numero_Personas = modelo.Numero_Personas;
-            reservacion.Ocasion_Especial = modelo.Ocasion_Especial;
+            reservacion.Ocasion_Especial = ReglasReservacion.Ocasion(modelo.Ocasion_Especial);
             reservacion.Estado_Reservacion = modelo.Estado_Reservacion;
-            reservacion.Notas = modelo.Notas;
+            reservacion.Notas = ReglasReservacion.Notas(modelo.Notas);
             reservacion.ID_Cliente = modelo.ID_Cliente;
             reservacion.ID_Mesa = modelo.ID_Mesa;
             _context.Reservaciones.Update(reservacion);
@@ -176,7 +189,8 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<ActionResult> Eliminar(int id)
         {
-            Reservacion reservacion = await _context.Reservaciones.FirstAsync(r => r.ID_Reservacion == id);
+            Reservacion? reservacion = await _context.Reservaciones.FirstOrDefaultAsync(r => r.ID_Reservacion == id);
+            if (reservacion == null) return NotFound();
             int mesaId = reservacion.ID_Mesa;
             _context.Reservaciones.Remove(reservacion);
             await _context.SaveChangesAsync();

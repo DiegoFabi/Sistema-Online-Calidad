@@ -111,9 +111,17 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> EditarReservacion(ReservacionVM modelo)
         {
+            var existente = await _dbcontext.Reservaciones.AsNoTracking().FirstOrDefaultAsync(r => r.ID_Reservacion == modelo.ID_Reservacion);
+            if (existente != null)
+            {
+                if (ReglasReservacion.EstadosActivos.Contains(modelo.Estado_Reservacion) && modelo.Fecha_Hora != existente.Fecha_Hora && modelo.Fecha_Hora <= DateTime.Now)
+                    ModelState.AddModelError(nameof(modelo.Fecha_Hora), "La reservación debe ser para una fecha y hora futura.");
+                await ReglasReservacion.ValidarAsync(_dbcontext, ModelState, modelo.Fecha_Hora, modelo.Numero_Personas, modelo.ID_Mesa, modelo.Estado_Reservacion, modelo.ID_Reservacion);
+            }
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = "No se pudo actualizar la reservación: revisa los datos ingresados.";
+                var errores = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct();
+                TempData["Error"] = "No se pudo actualizar la reservación: " + string.Join(" ", errores);
                 return RedirectToAction(nameof(Reservaciones));
             }
 
@@ -130,9 +138,9 @@ namespace SistemaOnline.Controllers
             int mesaAnterior = reservacion.ID_Mesa;
             reservacion.Fecha_Hora = modelo.Fecha_Hora!.Value;
             reservacion.Numero_Personas = modelo.Numero_Personas;
-            reservacion.Ocasion_Especial = modelo.Ocasion_Especial;
+            reservacion.Ocasion_Especial = ReglasReservacion.Ocasion(modelo.Ocasion_Especial);
             reservacion.Estado_Reservacion = modelo.Estado_Reservacion;
-            reservacion.Notas = modelo.Notas;
+            reservacion.Notas = ReglasReservacion.Notas(modelo.Notas);
             reservacion.ID_Cliente = modelo.ID_Cliente;
             reservacion.ID_Mesa = modelo.ID_Mesa;
             await _dbcontext.SaveChangesAsync();
@@ -226,7 +234,7 @@ namespace SistemaOnline.Controllers
             ViewBag.TotalPedidos = await queryBase.CountAsync();
             ViewBag.MesasOcupadas = await queryBase.Select(p => p.ID_Mesa).Distinct().CountAsync();
             ViewBag.Pendientes = await queryBase.CountAsync(p => p.Estado_Pedido == "Pendiente");
-            ViewBag.Servidos = await queryBase.CountAsync(p => p.Estado_Pedido == "Servido");
+            ViewBag.Servidos = await queryBase.CountAsync(p => p.Estado_Pedido == "Entregado");
 
             var query = queryBase
                 .Include(p => p.Mesa_Restaurante)

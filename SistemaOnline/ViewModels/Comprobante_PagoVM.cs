@@ -49,6 +49,11 @@ namespace SistemaOnline.ViewModels
         [MaxLength(200)]
         public string? Direccion_Fiscal { get; set; }
 
+        // DNI del cliente para la boleta. No es una columna del comprobante: sirve para
+        // identificar (o registrar) al cliente y vincularlo al pedido.
+        [RegularExpression(@"^[0-9]{8}$", ErrorMessage = "El DNI debe tener exactamente 8 dígitos numéricos.")]
+        public string? DNI_Cliente { get; set; }
+
         [Range(1, int.MaxValue, ErrorMessage = "Selecciona un pedido válido.")]
         public int ID_Pedido { get; set; }
 

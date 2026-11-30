@@ -50,6 +50,19 @@ namespace SistemaOnline.Controllers
             return View(modelo);
         }
 
+
+        // El correo es el dato con el que se inicia sesión: si se repite, el login no sabe
+        // a qué cuenta entrar. El nombre de usuario también se mantiene único.
+        private async Task ValidarUsuario(UsuarioVM modelo)
+        {
+            if (await _context.Usuarios.AnyAsync(u => u.Email == modelo.Email && u.ID_Usuario != modelo.ID_Usuario))
+                ModelState.AddModelError(nameof(modelo.Email), "Ya existe una cuenta con ese correo electrónico.");
+            if (await _context.Usuarios.AnyAsync(u => u.Nombre_Usuario == modelo.Nombre_Usuario && u.ID_Usuario != modelo.ID_Usuario))
+                ModelState.AddModelError(nameof(modelo.Nombre_Usuario), "Ese nombre de usuario ya está en uso.");
+            if (!await _context.Roles.AnyAsync(r => r.ID_Rol == modelo.ID_Rol))
+                ModelState.AddModelError(nameof(modelo.ID_Rol), "Selecciona un rol válido.");
+        }
+
         [HttpPost]
         public async Task<IActionResult> Nuevo(UsuarioVM modelo, [FromForm(Name = "ConfirmPassword")] string? confirmPassword)
         {
@@ -105,6 +118,15 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Editar(UsuarioVM modelo)
         {
+            await ValidarUsuario(modelo);
+            // Evita que el administrador se bloquee a sí mismo: no puede desactivar su propia
+            // cuenta ni quitarse el rol con el que está trabajando.
+            if (User.IdUsuario() == modelo.ID_Usuario)
+            {
+                var actual = await _context.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.ID_Usuario == modelo.ID_Usuario);
+                if (actual != null && (!modelo.Estado || actual.ID_Rol != modelo.ID_Rol))
+                    ModelState.AddModelError(string.Empty, "No puedes desactivar tu propia cuenta ni cambiar tu propio rol.");
+            }
             if (!ModelState.IsValid)
             {
                 modelo.RolesDisponibles = await ObtenerRoles();
@@ -143,9 +165,9 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<ActionResult> Eliminar(int id)
         {
-            if (id == 1)
+            if (id == 1 || User.IdUsuario() == id)
             {
-                TempData["Error"] = "No se puede eliminar la cuenta de administrador principal.";
+                TempData["Error"] = "No se puede eliminar la cuenta de administrador principal ni la cuenta con la que iniciaste sesión.";
                 return RedirectToAction(nameof(Lista));
             }
             if (await _context.Empleados.AnyAsync(e => e.ID_Usuario == id) || await _context.Clientes.AnyAsync(c => c.ID_Usuario == id))

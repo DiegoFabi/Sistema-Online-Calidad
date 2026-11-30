@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using SistemaOnline.Data;
 using SistemaOnline.Models;
 using SistemaOnline.ViewModels;
@@ -8,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SistemaOnline.Controllers
 {
+    [Authorize(Roles = "Administrador,Cajero")]
     public class PagoController : Controller
     {
         private readonly APPDBContext _context;
@@ -17,11 +19,25 @@ namespace SistemaOnline.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Lista(int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Lista(DateTime? desde, DateTime? hasta, string? metodo, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
-            var query = _context.Pagos
+            var filtro = new FiltroReporteVM
+            {
+                Controlador = "Pago", Accion = nameof(Lista), Desde = desde, Hasta = hasta, Metodo = metodo, Estado = estado,
+                Metodos = FiltroReporteVM.MetodosPago, Estados = new List<string> { "Pagado", "Pendiente", "Anulado" }, EtiquetaTotal = "Total cobrado"
+            };
+            var (ini, fin) = filtro.Rango();
+            IQueryable<Pago> filtrados = _context.Pagos;
+            if (ini.HasValue) filtrados = filtrados.Where(p => p.Fecha_Hora_Pago >= ini);
+            if (fin.HasValue) filtrados = filtrados.Where(p => p.Fecha_Hora_Pago < fin);
+            if (!string.IsNullOrEmpty(metodo)) filtrados = filtrados.Where(p => p.Metodo_Pago == metodo);
+            if (!string.IsNullOrEmpty(estado)) filtrados = filtrados.Where(p => p.Estado == estado);
+            filtro.Total = await filtrados.Where(p => p.Estado == "Pagado").SumAsync(p => (decimal?)p.Monto) ?? 0;
+            ViewBag.Filtro = filtro;
+
+            var query = filtrados
                 .Include(p => p.Pedido).ThenInclude(ped => ped.Mesa_Restaurante)
-                .OrderBy(p => p.ID_Pago);
+                .OrderByDescending(p => p.Fecha_Hora_Pago);
 
             var resultado = await query.ToPagedListAsync(page, pageSize);
             var items = resultado.Items.Select(p => new PagoVM
@@ -68,8 +84,14 @@ namespace SistemaOnline.Controllers
             var pedido = await _context.Pedidos.FirstOrDefaultAsync(p => p.ID_Pedido == modelo.ID_Pedido);
             if (pedido == null)
                 ModelState.AddModelError(nameof(modelo.ID_Pedido), "El pedido seleccionado no existe.");
-            else if (pedido.Estado_Pedido == "Pagado" || await _context.Pagos.AnyAsync(p => p.ID_Pedido == modelo.ID_Pedido))
+            else if (pedido.Estado_Pedido == "Pagado" || await _context.Pagos.AnyAsync(p => p.ID_Pedido == modelo.ID_Pedido && p.Estado != "Anulado"))
                 ModelState.AddModelError(nameof(modelo.ID_Pedido), "Este pedido ya fue cobrado, no se puede registrar otro pago.");
+            else if (pedido.Estado_Pedido == "Cancelado")
+                ModelState.AddModelError(nameof(modelo.ID_Pedido), "No se puede cobrar un pedido cancelado.");
+            else if (modelo.Estado == "Pagado" && modelo.Monto < pedido.Total)
+                ModelState.AddModelError(nameof(modelo.Monto), $"El monto no puede ser menor al total del pedido ({pedido.Total:C2}).");
+            if (!Comprobante_PagoVM.MetodosPago.Any(m => m.Value == modelo.Metodo_Pago))
+                ModelState.AddModelError(nameof(modelo.Metodo_Pago), "Selecciona un método de pago válido.");
 
             if (!ModelState.IsValid)
             {
@@ -87,6 +109,17 @@ namespace SistemaOnline.Controllers
                 ID_Pedido = modelo.ID_Pedido
             };
             await _context.Pagos.AddAsync(pago);
+            // Un pago completado cierra el pedido igual que el cobro desde Caja: queda Pagado
+            // y, si la mesa ya no tiene otro pedido activo, se libera.
+            if (modelo.Estado == "Pagado")
+            {
+                pedido!.Estado_Pedido = "Pagado";
+                var activos = new[] { "Pendiente", "En Cocina", "Preparando", "Listo" };
+                var mesa = await _context.Mesas.FindAsync(pedido.ID_Mesa);
+                if (mesa != null && mesa.Estado == "Ocupada" &&
+                    !await _context.Pedidos.AnyAsync(p => p.ID_Mesa == pedido.ID_Mesa && p.ID_Pedido != pedido.ID_Pedido && activos.Contains(p.Estado_Pedido)))
+                    mesa.Estado = "Libre";
+            }
             await _context.SaveChangesAsync();
 
             AuditoriaStore.Registrar(User, "Registro de pago", "Pago",
@@ -98,7 +131,8 @@ namespace SistemaOnline.Controllers
         [HttpGet]
         public async Task<IActionResult> Editar(int id)
         {
-            Pago pago = await _context.Pagos.FirstAsync(p => p.ID_Pago == id);
+            Pago? pago = await _context.Pagos.FirstOrDefaultAsync(p => p.ID_Pago == id);
+            if (pago == null) return NotFound();
             PagoVM modelo = new PagoVM
             {
                 ID_Pago = pago.ID_Pago,
@@ -116,6 +150,13 @@ namespace SistemaOnline.Controllers
         [HttpPost]
         public async Task<IActionResult> Editar(PagoVM modelo)
         {
+            var existente = await _context.Pagos.AsNoTracking().FirstOrDefaultAsync(p => p.ID_Pago == modelo.ID_Pago);
+            if (existente == null) return NotFound();
+            // El pago no se puede mover a otro pedido.
+            modelo.ID_Pedido = existente.ID_Pedido;
+            ModelState.Remove(nameof(modelo.ID_Pedido));
+            if (!Comprobante_PagoVM.MetodosPago.Any(m => m.Value == modelo.Metodo_Pago))
+                ModelState.AddModelError(nameof(modelo.Metodo_Pago), "Selecciona un método de pago válido.");
             if (!ModelState.IsValid)
             {
                 modelo.PedidosDisponibles = await ObtenerPedidos();

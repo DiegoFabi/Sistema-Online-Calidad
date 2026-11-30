@@ -9,7 +9,7 @@ using SistemaOnline.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configuración propia de cada PC
+// Configuración propia de cada PC 
 var fuentes = ((IConfigurationBuilder)builder.Configuration).Sources;
 int posEntorno = fuentes.ToList().FindLastIndex(s =>
     s is EnvironmentVariablesConfigurationSource e && string.IsNullOrEmpty(e.Prefix));
@@ -63,7 +63,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromSeconds(5000);
     });
 
-// Motor de base de datos: "MySql" o "SqlServer" 
+// Motor de base de datos: "MySql" o "SqlServer"
 var proveedorBD = builder.Configuration["DatabaseProvider"] ?? "MySql";
 bool usarSqlServer = proveedorBD.Equals("SqlServer", StringComparison.OrdinalIgnoreCase);
 if (!usarSqlServer && !proveedorBD.Equals("MySql", StringComparison.OrdinalIgnoreCase))
@@ -84,6 +84,8 @@ builder.Services.AddDbContext<APPDBContext>(options =>
 // Envío de correo real por SMTP (ver appsettings.Development.json, sección "Smtp").
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<ConsultaDocumentoService>();
 
 // Logo personalizable (archivo en App_Data/branding o en Branding:Carpeta).
 builder.Services.AddSingleton<LogoService>();

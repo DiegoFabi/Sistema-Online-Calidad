@@ -1,4 +1,4 @@
-﻿namespace SistemaOnline.Services
+namespace SistemaOnline.Services
 {
     // Logo personalizable del sistema. El archivo se guarda en disco (no en la base de datos):
     // por defecto en App_Data/branding junto a la app, o en la carpeta indicada por la clave

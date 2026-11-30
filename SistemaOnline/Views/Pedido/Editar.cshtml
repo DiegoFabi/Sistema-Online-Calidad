@@ -25,11 +25,10 @@
                 <div>
                     <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Estado_Pedido">Estado del Pedido</label>
                     <select class="@Cls("Estado_Pedido")" required asp-for="Estado_Pedido" id="Estado_Pedido">
-                        <option value="" disabled selected hidden>-- Seleccione --</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Cancelado">Cancelado</option>
-                        <option value="Servido">Servido</option>
-                        <option value="Pagado">Pagado</option>
+                        @foreach (var estado in (ViewBag.EstadosPermitidos as List<string>) ?? new List<string>())
+                        {
+                            <option value="@estado">@estado</option>
+                        }
                     </select>
                     <span asp-validation-for="Estado_Pedido" class="text-error text-label-md"></span>
                 </div>

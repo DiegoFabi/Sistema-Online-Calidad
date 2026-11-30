@@ -143,13 +143,24 @@ namespace SistemaOnline.Controllers
             return View(resultado.Items);
         }
 
-        public async Task<IActionResult> Historial(int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Historial(DateTime? desde, DateTime? hasta, string? estado, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
-            var query = _dbcontext.Pedidos
+            var filtro = new FiltroReporteVM
+            {
+                Controlador = "Mesero", Accion = nameof(Historial), Desde = desde, Hasta = hasta, Estado = estado,
+                Estados = new List<string> { "Entregado", "Pagado", "Cancelado" }
+            };
+            var (ini, fin) = filtro.Rango();
+            var filtrados = _dbcontext.Pedidos.Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado" || p.Estado_Pedido == "Cancelado");
+            if (ini.HasValue) filtrados = filtrados.Where(p => p.Fecha >= ini);
+            if (fin.HasValue) filtrados = filtrados.Where(p => p.Fecha < fin);
+            if (!string.IsNullOrEmpty(estado)) filtrados = filtrados.Where(p => p.Estado_Pedido == estado);
+            ViewBag.Filtro = filtro;
+
+            var query = filtrados
                 .Include(p => p.Mesa_Restaurante)
                 .Include(p => p.Pedido_Detalles)
                     .ThenInclude(pd => pd.Producto)
-                .Where(p => p.Estado_Pedido == "Entregado" || p.Estado_Pedido == "Pagado" || p.Estado_Pedido == "Cancelado")
                 .OrderByDescending(p => p.ID_Pedido);
 
             var resultado = await query.ToPagedListAsync(page, pageSize);

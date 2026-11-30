@@ -96,9 +96,9 @@
                            type="number" name="Numero_Personas" min="1" max="50" required value="@r.Numero_Personas" />
                 </div>
                 <div>
-                    <label for="Ocasion_Especial-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Ocasión Especial</label>
+                    <label for="Ocasion_Especial-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Ocasión Especial <span class="font-normal">(opcional)</span></label>
                     <input id="Ocasion_Especial-@r.ID_Reservacion" class="w-full h-11 px-md bg-surface-container-low border border-transparent rounded-lg font-body-md text-body-md text-on-surface"
-                           type="text" name="Ocasion_Especial" required value="@r.Ocasion_Especial" />
+                           type="text" name="Ocasion_Especial" value="@r.Ocasion_Especial" />
                 </div>
                 <div>
                     <label for="Estado_Reservacion-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Estado</label>
@@ -110,9 +110,9 @@
                     </select>
                 </div>
                 <div>
-                    <label for="Notas-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Notas</label>
+                    <label for="Notas-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Notas <span class="font-normal">(opcional)</span></label>
                     <input id="Notas-@r.ID_Reservacion" class="w-full h-11 px-md bg-surface-container-low border border-transparent rounded-lg font-body-md text-body-md text-on-surface"
-                           type="text" name="Notas" required value="@r.Notas" />
+                           type="text" name="Notas" value="@r.Notas" />
                 </div>
                 <div>
                     <label for="ID_Cliente-@r.ID_Reservacion" class="font-label-md text-label-md text-on-surface-variant block mb-1">Cliente</label>

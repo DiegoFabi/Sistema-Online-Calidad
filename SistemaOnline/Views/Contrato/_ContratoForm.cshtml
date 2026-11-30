@@ -2,24 +2,24 @@
 @* Formulario compartido por Contrato/Nuevo y Contrato/Editar: el HTML generado es el mismo que tenían ambas vistas. *@
 <div class="max-w-2xl mx-auto">
     <div class="mb-lg">
-        @if (EsNuevo)
-        {
-            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Nuevo Contrato</h2>
-            <p class="text-on-surface-variant">Registra un nuevo contrato.</p>
-        }
-        else
-        {
-            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Editar Contrato</h2>
-            <p class="text-on-surface-variant">Actualiza la información del contrato.</p>
-        }
+@if (EsNuevo)
+{
+        <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Nuevo Contrato</h2>
+        <p class="text-on-surface-variant">Registra un nuevo contrato.</p>
+}
+else
+{
+        <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Editar Contrato</h2>
+        <p class="text-on-surface-variant">Actualiza la información del contrato.</p>
+}
     </div>
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-lg">
         <form asp-controller="Contrato" asp-action="@(EsNuevo ? "Nuevo" : "Editar")" method="post" autocomplete="off" class="space-y-md">
             <div asp-validation-summary="ModelOnly" class="text-error text-body-md"></div>
-            @if (!EsNuevo)
-            {
-                <input type="hidden" asp-for="ID_Contrato" />
-            }
+@if (!EsNuevo)
+{
+            <input type="hidden" asp-for="ID_Contrato" />
+}
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Fecha_Inicio">Fecha Inicio</label>
                 <input class="@Cls("Fecha_Inicio")" type="date" required asp-for="Fecha_Inicio" />
@@ -32,7 +32,13 @@
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Tipo_Contrato">Tipo Contrato</label>
-                <input class="@Cls("Tipo_Contrato")" type="text" required asp-for="Tipo_Contrato" />
+                <input class="@Cls("Tipo_Contrato")" type="text" required asp-for="Tipo_Contrato" list="tiposContrato" />
+                <datalist id="tiposContrato">
+                    <option value="Indefinido"></option>
+                    <option value="Plazo Fijo"></option>
+                    <option value="Suministro"></option>
+                    <option value="Servicios"></option>
+                </datalist>
                 <span asp-validation-for="Tipo_Contrato" class="text-error text-label-md"></span>
             </div>
             <div id="grupoSalario">

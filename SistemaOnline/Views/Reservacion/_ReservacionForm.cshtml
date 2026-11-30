@@ -2,24 +2,24 @@
 @* Formulario compartido por Reservacion/Nuevo y Reservacion/Editar: el HTML generado es el mismo que tenían ambas vistas. *@
 <div class="max-w-2xl mx-auto">
     <div class="mb-lg">
-        @if (EsNuevo)
-        {
-            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Nueva Reservación</h2>
-            <p class="text-on-surface-variant">Registra una nueva reservación.</p>
-        }
-        else
-        {
-            <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Editar Reservación</h2>
-            <p class="text-on-surface-variant">Actualiza la información de la reservación.</p>
-        }
+@if (EsNuevo)
+{
+        <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Nueva Reservación</h2>
+        <p class="text-on-surface-variant">Registra una nueva reservación.</p>
+}
+else
+{
+        <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Editar Reservación</h2>
+        <p class="text-on-surface-variant">Actualiza la información de la reservación.</p>
+}
     </div>
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-lg">
         <form asp-controller="Reservacion" asp-action="@(EsNuevo ? "Nuevo" : "Editar")" method="post" autocomplete="off" class="space-y-md">
             <div asp-validation-summary="ModelOnly" class="text-error text-body-md"></div>
-            @if (!EsNuevo)
-            {
-                <input type="hidden" asp-for="ID_Reservacion" />
-            }
+@if (!EsNuevo)
+{
+            <input type="hidden" asp-for="ID_Reservacion" />
+}
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Fecha_Hora">Fecha y Hora</label>
                 <input class="@Cls("Fecha_Hora")" type="datetime-local" required step="60"
@@ -32,33 +32,33 @@
                 <span asp-validation-for="Numero_Personas" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Ocasion_Especial">Ocasión Especial</label>
-                <input class="@Cls("Ocasion_Especial")" type="text" required asp-for="Ocasion_Especial" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Ocasion_Especial">Ocasión Especial <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Ocasion_Especial")" type="text" asp-for="Ocasion_Especial" />
                 <span asp-validation-for="Ocasion_Especial" class="text-error text-label-md"></span>
             </div>
             <div>
                 <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Estado_Reservacion">Estado de la Reservación</label>
                 <select class="@Cls("Estado_Reservacion")" required asp-for="Estado_Reservacion">
-                    @if (EsNuevo)
-                    {
-                        <option value="Pendiente" selected>Pendiente</option>
-                        <option value="Confirmada" disabled>Confirmada</option>
-                        <option value="Cancelada" disabled>Cancelada</option>
-                        <option value="Completada" disabled>Completada</option>
-                    }
-                    else
-                    {
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Confirmada">Confirmada</option>
-                        <option value="Cancelada">Cancelada</option>
-                        <option value="Completada">Completada</option>
-                    }
+@if (EsNuevo)
+{
+                    <option value="Pendiente" selected>Pendiente</option>
+                    <option value="Confirmada" disabled>Confirmada</option>
+                    <option value="Cancelada" disabled>Cancelada</option>
+                    <option value="Completada" disabled>Completada</option>
+}
+else
+{
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Confirmada">Confirmada</option>
+                    <option value="Cancelada">Cancelada</option>
+                    <option value="Completada">Completada</option>
+}
                 </select>
                 <span asp-validation-for="Estado_Reservacion" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Notas">Notas</label>
-                <input class="@Cls("Notas")" type="text" required asp-for="Notas" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Notas">Notas <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Notas")" type="text" asp-for="Notas" />
                 <span asp-validation-for="Notas" class="text-error text-label-md"></span>
             </div>
             <div>

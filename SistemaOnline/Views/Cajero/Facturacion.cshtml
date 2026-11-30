@@ -18,6 +18,7 @@
     <input id="buscadorTabla" type="text" placeholder="Buscar por mesa, estado..."
            class="w-full h-12 pl-[48px] pr-md bg-surface-container-low border-none rounded-lg focus:ring-2 focus:ring-primary/20 transition-all duration-300 font-body-md text-body-md text-on-surface placeholder:text-outline/60" />
 </div>
+<partial name="_FiltroReporte" model="(SistemaOnline.ViewModels.FiltroReporteVM)ViewBag.Filtro" />
 <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 overflow-hidden">
     <div class="p-lg">
         <table id="tablaPrincipal" class="w-full text-left">
@@ -37,8 +38,9 @@
             <tbody class="text-body-md">
                 @foreach (var p in Model)
                 {
-                    var cobrable = p.Estado_Pedido == "Pendiente" || p.Estado_Pedido == "Servido";
-                    var comprobante = p.Comprobantes_Pago?.FirstOrDefault();
+                    // Se cobra un pedido entregado que no tenga un comprobante vigente (uno anulado no cuenta).
+                    var comprobante = p.Comprobantes_Pago?.Where(c => c.Estado_Comprobante != "Anulado").OrderByDescending(c => c.ID_Comprobante).FirstOrDefault();
+                    var cobrable = p.Estado_Pedido == "Entregado" && comprobante == null;
                     <tr class="hover:bg-slate-50 transition-colors border-b border-outline-variant/10">
                         <td class="px-md py-md font-mono-data">#@p.ID_Pedido</td>
                         <td class="px-md py-md">@p.Fecha.ToString("dd/MM/yyyy")</td>

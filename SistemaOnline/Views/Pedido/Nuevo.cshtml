@@ -15,7 +15,9 @@
     </div>
     <div class="grid grid-cols-12 gap-lg">
         <div class="col-span-12 lg:col-span-7 bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-lg">
-            <form id="formPedido" asp-controller="Pedido" asp-action="Nuevo" method="post" autocomplete="off" class="space-y-md">
+            <form id="formPedido" asp-controller="Pedido" asp-action="Nuevo" method="post" autocomplete="off" class="space-y-md"
+                  data-borrador="pedido-@(User.FindFirst("idUser")?.Value ?? "anonimo")" data-borrador-conservar="ID_Mesa,ID_Empleado"
+                  data-borrador-errores="@(ViewData.ModelState.IsValid ? "false" : "true")">
                 <div asp-validation-summary="ModelOnly" class="text-error text-body-md"></div>
                 <div>
                     <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Fecha">Fecha</label>
@@ -102,6 +104,9 @@
                         }
                         @foreach (var producto in categoria.Productos)
                         {
+                            // Al volver con errores de validación se conservan los productos y cantidades elegidos.
+                            bool seleccionado = Model.ProductosSeleccionados?.Contains(producto.ID_Producto) == true;
+                            int cantInicial = Model.CantidadesProductos != null && Model.CantidadesProductos.TryGetValue(producto.ID_Producto, out var cq) && cq > 0 ? cq : 1;
                             <div class="producto-fila flex items-center justify-between gap-sm py-xs px-sm rounded-md hover:bg-surface-container-high" data-filtro-nombre="@producto.Nombre_Plato.ToLower()">
                                 <label class="flex items-center gap-sm text-body-md cursor-pointer flex-1">
                                     <input type="checkbox" name="ProductosSeleccionados" value="@producto.ID_Producto"
@@ -109,14 +114,15 @@
                                            data-nombre="@producto.Nombre_Plato" data-precio="@producto.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                            data-id="@producto.ID_Producto"
                                            class="producto-checkbox h-5 w-5 rounded border-outline-variant text-primary focus:ring-primary/20"
+                                           @(seleccionado ? "checked" : "")
                                            onchange="toggleStepper(this)" />
                                     @producto.Nombre_Plato
                                 </label>
                                 <div class="flex items-center gap-xs">
-                                    <div class="stepper hidden items-center gap-xs" id="stepper-@producto.ID_Producto">
+                                    <div class="stepper @(seleccionado ? "flex" : "hidden") items-center gap-xs" id="stepper-@producto.ID_Producto">
                                         <button type="button" onclick="changeQty(this, -1)" class="w-7 h-7 rounded-full bg-surface-container-highest text-on-surface text-label-md font-bold flex items-center justify-center hover:bg-primary hover:text-on-primary transition-colors flex-shrink-0">−</button>
                                         <input type="number" name="CantidadesProductos[@producto.ID_Producto]" form="formPedido"
-                                               id="qty-@producto.ID_Producto" value="1" min="1" max="99"
+                                               id="qty-@producto.ID_Producto" value="@cantInicial" min="1" max="99"
                                                data-id="@producto.ID_Producto"
                                                class="w-14 h-8 text-center bg-surface-container-low rounded text-body-md font-mono-data border border-outline-variant/40 focus:outline-none focus:border-primary qty-input"
                                                oninput="actualizarVistaPrevia()" />
@@ -140,6 +146,7 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/borrador-formulario.js" asp-append-version="true"></script>
     <script>
         function openDetallesModal() {
             document.getElementById('detallesModal').classList.remove('hidden');

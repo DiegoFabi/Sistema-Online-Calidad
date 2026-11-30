@@ -13,12 +13,20 @@
 <div class="mb-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
     <div>
         <h2 class="font-headline-lg text-headline-lg text-on-surface font-extrabold tracking-tight">Pagos del Día</h2>
-        <p class="text-on-surface-variant">Pagos procesados el @fechaSeleccionada.ToString("dd/MM/yyyy")@(esHoy ? " (hoy)" : "").</p>
+        <p class="text-on-surface-variant">Pagos procesados el @fechaSeleccionada.ToString("dd/MM/yyyy")@(esHoy ? " (hoy)" : "")@(string.IsNullOrEmpty((string?)ViewBag.Metodo) ? "" : " con " + ViewBag.Metodo) — total cobrado: <strong class="text-on-surface font-mono-data">@(((decimal)(ViewBag.TotalDia ?? 0m)).ToString("C2"))</strong></p>
     </div>
     <form asp-controller="Cajero" asp-action="Pagos" method="get" class="flex items-center gap-sm">
         <label for="filtroFecha" class="sr-only">Fecha</label>
         <input id="filtroFecha" type="date" name="fecha" value="@fechaSeleccionada.ToString("yyyy-MM-dd")"
                class="h-11 px-md bg-surface-container-low border-none rounded-lg focus:ring-2 focus:ring-primary/20 transition-all font-body-md text-body-md text-on-surface" />
+        <label for="filtroMetodo" class="sr-only">Método de pago</label>
+        <select id="filtroMetodo" name="metodo" class="h-11 px-md bg-surface-container-low border-none rounded-lg font-body-md text-body-md text-on-surface">
+            <option value="">Todos los métodos</option>
+            @foreach (var m in (ViewBag.Metodos as List<string>) ?? new List<string>())
+            {
+                <option value="@m" selected="@(m == (string?)ViewBag.Metodo ? "selected" : null)">@m</option>
+            }
+        </select>
         <button type="submit" class="inline-flex items-center gap-sm h-11 px-md bg-primary hover:bg-on-primary-fixed-variant text-on-primary font-title-md text-title-md rounded-lg shadow-md shadow-primary/20 transition-all">
             <span class="material-symbols-outlined">search</span> Ver
         </button>

@@ -80,7 +80,10 @@ namespace SistemaOnline.Controllers
             var coloresPorEstado = new Dictionary<string, string>
             {
                 ["Pendiente"] = "#f5a623",
-                ["Servido"] = "#4f9d69",
+                ["En Cocina"] = "#c77d1a",
+                ["Preparando"] = "#9a6a12",
+                ["Listo"] = "#2f8f83",
+                ["Entregado"] = "#4f9d69",
                 ["Pagado"] = "#3b7dd8",
                 ["Cancelado"] = "#d8463b"
             };
@@ -242,9 +245,15 @@ namespace SistemaOnline.Controllers
             return View(resultado.Items);
         }
 
-        public async Task<IActionResult> Reportes(int? categoria, string? metodoPago, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
+        public async Task<IActionResult> Reportes(int? categoria, string? metodoPago, DateTime? desde, DateTime? hasta, int page = 1, int pageSize = PaginationExtensions.DefaultPageSize)
         {
             var query = _dbcontext.Pedidos.AsQueryable();
+
+            var rango = new FiltroReporteVM { Desde = desde, Hasta = hasta }.Rango();
+            if (rango.Inicio.HasValue) query = query.Where(p => p.Fecha >= rango.Inicio);
+            if (rango.FinExclusivo.HasValue) query = query.Where(p => p.Fecha < rango.FinExclusivo);
+            ViewBag.Desde = desde;
+            ViewBag.Hasta = hasta;
 
             if (categoria.HasValue)
             {

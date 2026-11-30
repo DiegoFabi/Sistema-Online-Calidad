@@ -27,36 +27,35 @@
                 <span asp-validation-for="Apellidos" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Telefono">Teléfono</label>
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Telefono">Teléfono <span class="font-normal">(opcional)</span></label>
                 <div class="flex gap-sm">
-                    <input class="@Cls("Telefono") flex-1" type="tel" pattern="[0-9+\-() ]*" maxlength="9" required asp-for="Telefono" />
-                    <button type="button" onclick="onSetDefault('Telefono')" class="h-11 px-md bg-error text-on-error font-label-md text-label-md rounded-lg hover:opacity-90 transition-all whitespace-nowrap">Sin teléfono</button>
+                    <input class="@Cls("Telefono") flex-1" type="tel" pattern="[0-9+\-() ]*" maxlength="9" asp-for="Telefono" />
                 </div>
                 <span asp-validation-for="Telefono" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Email">Email</label>
-                <input class="@Cls("Email")" type="email" required asp-for="Email" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Email">Email <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Email")" type="email" asp-for="Email" />
                 <span asp-validation-for="Email" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Fecha_Nacimiento">Fecha de Nacimiento</label>
-                <input class="@Cls("Fecha_Nacimiento")" type="date" required asp-for="Fecha_Nacimiento" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Fecha_Nacimiento">Fecha de Nacimiento <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Fecha_Nacimiento")" type="date" asp-for="Fecha_Nacimiento" />
                 <span asp-validation-for="Fecha_Nacimiento" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Direccion">Dirección</label>
-                <input class="@Cls("Direccion")" type="text" required asp-for="Direccion" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="Direccion">Dirección <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("Direccion")" type="text" asp-for="Direccion" />
                 <span asp-validation-for="Direccion" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="DNI">DNI</label>
-                <input class="@Cls("DNI")" type="text" required asp-for="DNI" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="DNI">DNI <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("DNI")" type="text" asp-for="DNI" />
                 <span asp-validation-for="DNI" class="text-error text-label-md"></span>
             </div>
             <div>
-                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="RUC">RUC</label>
-                <input class="@Cls("RUC")" type="text" required asp-for="RUC" />
+                <label class="font-label-md text-label-md text-on-surface-variant block mb-1" for="RUC">RUC <span class="font-normal">(opcional)</span></label>
+                <input class="@Cls("RUC")" type="text" asp-for="RUC" />
                 <span asp-validation-for="RUC" class="text-error text-label-md"></span>
             </div>
             <div class="flex items-center gap-sm pt-md">
